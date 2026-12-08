@@ -5,7 +5,22 @@ const app = document.getElementById('app');
 const byId = Object.fromEntries(CHAPTERS.map(c => [c.id, c]));
 const MIX_SIZE = 20, QUICK_SIZE = 10;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let cleanup = [];
+let cleanup = [], scrollHooks = [], ticking = false, revealIO = null;
+
+// Un singur ascultător de scroll: bara de citire de sus și efectele paginii curente (scrollHooks).
+const readBar = document.querySelector('.scroll-bar i');
+function onScroll() {
+  if (ticking) return; ticking = true;
+  requestAnimationFrame(() => {
+    ticking = false;
+    const max = document.documentElement.scrollHeight - innerHeight, p = max > 0 ? Math.min(1, scrollY / max) : 0;
+    if (readBar) readBar.style.transform = `scaleX(${p.toFixed(4)})`;
+    scrollHooks.forEach(h => h());
+  });
+}
+addEventListener('scroll', onScroll, { passive: true });
+addEventListener('resize', onScroll);
+const clamp01 = x => Math.max(0, Math.min(1, x));
 
 // Progres salvat local; poate lipsi (mod privat), deci totul e în try/catch.
 const store = {
@@ -64,7 +79,11 @@ function ring(p, label = '') {
 function enter() {
   app.classList.remove('view-in'); void app.offsetWidth; app.classList.add('view-in');
   app.querySelectorAll('[data-stagger]').forEach(g => [...g.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 12))));
-  requestAnimationFrame(() => requestAnimationFrame(() => app.querySelectorAll('.ring-fg').forEach(r => r.setAttribute('stroke-dashoffset', r.dataset.to))));
+  revealIO?.disconnect();
+  revealIO = 'IntersectionObserver' in window && !reduce ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealIO.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }) : null;
+  app.querySelectorAll('[data-stagger]').forEach(g => revealIO ? revealIO.observe(g) : g.classList.add('in'));
+  // inelul de citire din lecții e condus de scroll, nu de animația de intrare
+  requestAnimationFrame(() => requestAnimationFrame(() => app.querySelectorAll('.ring-fg').forEach(r => { if (!r.closest('.read-ring')) r.setAttribute('stroke-dashoffset', r.dataset.to); })));
   app.querySelectorAll('[data-count]').forEach(el => {
     const to = +el.dataset.count; if (reduce) { el.textContent = to; return; }
     const t0 = performance.now(), dur = 900;
@@ -98,7 +117,7 @@ function home() {
       <div class="hero-copy">
         <p class="eyebrow">Bacalaureat · Fizică</p>
         <h1>Fizica de bac, <em>pe înțeles.</em></h1>
-        <p class="lede"><b data-count="${totalL}">0</b> lecții scurte, <b data-count="${OWNQ.length + BACQ.length}">0</b> de întrebări și <b data-count="${variants}">0</b> de variante de bac, puse pe un traseu clar. Începi cu mecanica, termini cu un test ca la examen.</p>
+        <p class="lede"><b data-count="${totalL}">0</b> lecții scurte, <b data-count="${OWNQ.length + BACQ.length}">0</b> de întrebări și <b data-count="${variants}">0</b> de variante de bac, puse pe un traseu clar. Patru capitole, de la mecanică la optică, apoi subiecte reale și un test final.</p>
         <div class="actions">
           ${nx ? `<a class="btn primary" href="#/${nx.c.id}/${nx.l.id}">${doneL ? 'Continuă' : 'Începe'}: ${nx.l.title} ${arrow}</a>` : `<a class="btn primary" href="#/teste/mix">Fă testul final ${arrow}</a>`}
           <a class="btn ghost" href="#/" data-scroll="traseu">Vezi traseul</a>
@@ -114,7 +133,7 @@ function home() {
 
   <section class="route wrap" id="traseu" aria-labelledby="tr-h">
     <p class="eyebrow">Traseul tău</p>
-    <h2 id="tr-h">Cinci opriri până la examen</h2>
+    <h2 id="tr-h">Șase opriri până la examen</h2>
     <p class="lede">Fiecare capitol are lecții de câteva minute, un mini-quiz după fiecare lecție, un laborator interactiv și un test. La final exersezi pe subiecte reale.</p>
     <ol class="path" data-stagger>
       ${CHAPTERS.map(c => {
@@ -153,6 +172,12 @@ function home() {
     <h2 id="const-h">Constante de pe foaia de examen</h2>
     <div class="const-grid" data-stagger>${CONSTANTS.map(([s, v, n]) => `<div><span class="sym">${s}</span><b>${v}</b><small>${n}</small></div>`).join('')}</div>
   </section>`;
+  const path = app.querySelector('.path');
+  scrollHooks.push(() => {
+    const r = path.getBoundingClientRect(), mark = innerHeight * 0.62;
+    path.style.setProperty('--fill', clamp01((mark - r.top) / r.height).toFixed(4));
+    path.querySelectorAll('.node').forEach(n => n.classList.toggle('reached', n.getBoundingClientRect().top + 22 < mark));
+  });
   app.querySelector('[data-scroll]').addEventListener('click', e => { e.preventDefault(); document.getElementById('traseu').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); });
   import('./hero-art.js').then(m => cleanup.push(m.mount(document.getElementById('art'))));
 }
@@ -174,7 +199,7 @@ function overview(c) {
   const best = store.get('best', {}), next = c.lessons.find(l => !isRead(c, l));
   app.innerHTML = `
   ${chapterHead(c, `<div class="actions">${next ? `<a class="btn primary" href="#/${c.id}/${next.id}">${chDone(c) ? 'Continuă' : 'Începe'}: ${next.title} ${arrow}</a>` : `<a class="btn primary" href="#/teste/${c.id}">Fă testul capitolului ${arrow}</a>`}<a class="btn ghost" href="#/formule/${c.id}">Fișa de formule</a></div>`)}
-  <div class="wrap ch-${c.accent}">
+  <div class="wrap ch-${c.accent} with-aside">
     <ol class="steps" data-stagger>
       ${steps(c).map(s => {
         const lq = OWNQ.filter(q => q.ch === c.id && q.l === s.id).length, sc = best[`l-${c.id}-${s.id}`];
@@ -187,6 +212,19 @@ function overview(c) {
         </a></li>`;
       }).join('')}
     </ol>
+    <aside class="side">
+      <div class="side-card">
+        ${ring(chDone(c) / c.lessons.length, `${chDone(c)}/${c.lessons.length}`)}
+        <dl class="side-stats">
+          <div><dt>Lecții</dt><dd>${c.lessons.length}</dd></div>
+          <div><dt>Întrebări</dt><dd>${OWNQ.filter(q => q.ch === c.id).length}</dd></div>
+          <div><dt>Din bac</dt><dd>${BACQ.filter(q => q.ch === c.id).length}</dd></div>
+          <div><dt>Timp estimat</dt><dd>~${c.lessons.length * 8 + 25} min</dd></div>
+        </dl>
+        <a class="btn ghost sm" href="#/formule/${c.id}">Fișa de formule</a>
+        <a class="btn ghost sm" href="#/bac">Subiecte de bac</a>
+      </div>
+    </aside>
   </div>`;
 }
 
@@ -206,8 +244,9 @@ function pager(c, current) {
 
 function lessonView(c, l) {
   const i = c.lessons.indexOf(l), qs = OWNQ.filter(q => q.ch === c.id && q.l === l.id);
+  const fnames = l.blocks.filter(b => b.t === 'f').flatMap(b => b.items.map(([n]) => n));
   app.innerHTML = `${stepper(c, l.id)}
-  <div class="wrap ch-${c.accent}">
+  <div class="wrap ch-${c.accent} lesson-wrap">
     <article class="lesson-page">
       <p class="num">Lecția ${i + 1} din ${c.lessons.length}</p>
       <h1>${l.title}</h1>
@@ -215,16 +254,32 @@ function lessonView(c, l) {
       ${qs.length ? `<section class="check" aria-labelledby="chk-h"><div class="check-head"><p class="eyebrow">Verifică-te</p><h2 id="chk-h">${plural(qs.length, 'întrebare', 'întrebări')} despre lecție</h2></div><div class="mini" aria-live="polite"></div></section>` : ''}
       ${pager(c, l.id)}
     </article>
+    <aside class="side reading" aria-label="Progresul în lecție">
+      <div class="side-card">
+        <div class="read-ring">${ring(0, '0%')}<span>citit</span></div>
+        ${fnames.length ? `<p class="side-h">În lecția asta</p><ol class="toc-f">${fnames.map((n, i) => `<li data-fi="${i}">${n}</li>`).join('')}${qs.length ? '<li data-fi="q">Verifică-te</li>' : ''}</ol>` : ''}
+        ${(() => { const s = steps(c), k = s.findIndex(x => x.id === l.id), nx = s[k + 1]; return nx ? `<a class="btn primary sm" href="${nx.href}" data-next>Următorul pas ${arrow}</a>` : ''; })()}
+      </div>
+    </aside>
   </div>`;
+  app.querySelectorAll('.lesson-page .formula').forEach((f, i) => f.dataset.fi = i);
+  const art = app.querySelector('.lesson-page'), rr = app.querySelector('.read-ring .ring-fg'), rt = app.querySelector('.read-ring text');
+  const items = [...app.querySelectorAll('.toc-f li')], targets = items.map(li => li.dataset.fi === 'q' ? app.querySelector('.check') : app.querySelector(`.lesson-page .formula[data-fi="${li.dataset.fi}"]`));
+  const C = 2 * Math.PI * 19;
+  scrollHooks.push(() => {
+    const r = art.getBoundingClientRect(), k = clamp01((innerHeight * 0.85 - r.top) / r.height);
+    rr.style.transition = 'none'; rr.setAttribute('stroke-dashoffset', (C * (1 - k)).toFixed(1)); rt.textContent = `${Math.round(k * 100)}%`;
+    targets.forEach((el, i) => { if (!el) return; const b = el.getBoundingClientRect(); items[i].classList.toggle('seen', b.top < innerHeight * 0.75); items[i].classList.toggle('now', b.top < innerHeight * 0.75 && b.bottom > innerHeight * 0.2); });
+  });
+  app.querySelectorAll('[data-next]').forEach(n => n.addEventListener('click', () => markRead(c, l)));
   if (qs.length) runQuiz(app.querySelector('.mini'), { id: `l-${c.id}-${l.id}`, quiz: qs, ordered: true }, { inline: true, onDone: () => markRead(c, l) });
-  app.querySelector('[data-next]')?.addEventListener('click', () => markRead(c, l));
 }
 
 function labView(c) {
   app.innerHTML = `${stepper(c, 'laborator')}
   <div class="wrap ch-${c.accent}"><article class="lesson-page wide">
     <p class="num">Laborator</p>
-    <h1>${{ pv: 'Diagrama p–V, live', circuit: 'Circuitul simplu, live', incline: 'Planul înclinat, live' }[c.lab]}</h1>
+    <h1>${{ pv: 'Diagrama p–V, live', circuit: 'Circuitul simplu, live', incline: 'Planul înclinat, live', lens: 'Lentila convergentă, live' }[c.lab]}</h1>
     <p class="lede">Mută cursoarele și urmărește cum se schimbă mărimile. Încearcă întâi să ghicești rezultatul, apoi verifică.</p>
     <div id="lab-root" class="lab-root"></div>
     ${pager(c, 'laborator')}
@@ -265,7 +320,7 @@ function runQuiz(box, t, { inline = false, onDone } = {}) {
       <div class="q-top"><span>${idx + 1} / ${qs.length}</span>${t.mixed ? `<span class="q-src ch-${c.accent}"><span class="tag">${c.tag}</span>${q.src || c.short}</span>` : ''}<span>Scor ${score}</span></div>
       <div class="q-bar"><i style="--v:${idx / qs.length}"></i></div>
       <h2 class="q">${q.q}</h2>
-      <div class="opts" data-stagger>${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span>${o}</button>`).join('')}</div>
+      <div class="opts in" data-stagger>${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span>${o}</button>`).join('')}</div>
       <div class="why" hidden></div></div>`;
     box.querySelectorAll('[data-stagger]').forEach(g => [...g.children].forEach((el, i) => el.style.setProperty('--i', i)));
     math(box);
@@ -362,7 +417,7 @@ function bac() {
           <a class="btn ghost sm" href="${m.barem}" target="_blank" rel="noopener">Barem (PDF)</a>
         </div>
       </div>
-      <div class="areas">${['mecanica', 'termo', 'curent'].map(ch => ms.find(x => x.ch === ch)).filter(Boolean).map(area).join('')}</div>
+      <div class="areas">${CHAPTERS.map(c => ms.find(x => x.ch === c.id)).filter(Boolean).map(area).join('')}</div>
     </article>`;
   };
   app.innerHTML = `
@@ -371,7 +426,7 @@ function bac() {
     <p class="lede">${variants.length} variante oficiale, din ${years.at(-1)} până în ${years[0]}, fiecare cu subiectul complet și baremul. Lucrează pe hârtie și verifică-te cu baremul, sau rezolvă subiectul I ca quiz.</p>
     <aside class="note paper"><span>Pe hârtie</span><p>La examen alegi <b>două arii</b> din patru și ai <b>3 ore</b>. Deschide subiectul, pune un cronometru, rezolvă, apoi corectează-te cu baremul. Fiecare arie are 45 de puncte, iar 10 puncte se dau din oficiu.</p></aside>
     <div class="bac-tools">
-      ${seg('Arie', [['all', 'Toate'], ['mecanica', 'A · Mecanică'], ['termo', 'B · Termo'], ['curent', 'C · Curent']], 'all')}
+      ${seg('Arie', [['all', 'Toate'], ...CHAPTERS.map(c => [c.id, `${c.tag} · ${c.short.split(' ')[0]}`])], 'all')}
       <nav class="years" aria-label="Ani">${years.map(y => `<a href="#/bac/${y}">${y}</a>`).join('')}</nav>
     </div>
   </div></section>
@@ -415,7 +470,7 @@ function formulas(c) {
 
 /* ================= ROUTER ================= */
 function route() {
-  cleanup.forEach(f => f?.()); cleanup = [];
+  cleanup.forEach(f => f?.()); cleanup = []; scrollHooks = [];
   const [a = '', b] = location.hash.replace(/^#\/?/, '').split('/');
   document.querySelectorAll('[data-nav]').forEach(n => n.toggleAttribute('aria-current', n.dataset.nav === a || (n.dataset.nav === 'lectii' && (!a || !!byId[a]))));
   const c = byId[a];
@@ -431,6 +486,7 @@ function route() {
   enter();
   if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView());
   else scrollTo(0, 0);
+  requestAnimationFrame(onScroll);
 }
 addEventListener('hashchange', route);
 route();

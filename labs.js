@@ -7,7 +7,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function mount(kind, root) {
   if (!root) return;
-  return kind === 'pv' ? pv(root) : kind === 'incline' ? incline(root) : circuit(root);
+  return kind === 'pv' ? pv(root) : kind === 'incline' ? incline(root) : kind === 'lens' ? lens(root) : circuit(root);
 }
 
 function seg(name, opts, value) {
@@ -255,4 +255,76 @@ function incline(root) {
   draw();
   if (!reduce) raf = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(raf);
+}
+
+/* ================= lentila convergentă ================= */
+function lens(root) {
+  const st = { d: 20, f: 8 };                       // distanța obiectului |x₁| și f, în cm
+  const W = 560, H = 320, CX = 280, CY = 170, S = 10, h = 3;
+  const X = x => CX + x * S, Y = y => CY - y * S;
+  root.innerHTML = `
+    <div class="lab-controls">
+      <label class="slider"><span>|x₁|</span><input id="d" type="range" min="2" max="27" step="0.5" value="${st.d}"><output id="d-out"></output></label>
+      <label class="slider"><span>f</span><input id="f" type="range" min="4" max="13" step="0.5" value="${st.f}"><output id="f-out"></output></label>
+    </div>
+    <div class="lab-grid">
+      <svg class="plot lensv" viewBox="0 0 ${W} ${H}" role="img" aria-label="Formarea imaginii printr-o lentilă convergentă">
+        <defs><marker id="la" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <line class="oax" x1="0" y1="${CY}" x2="${W}" y2="${CY}"/>
+        <path class="lensbody" d="M${CX} ${CY - 120} Q${CX + 16} ${CY} ${CX} ${CY + 120} Q${CX - 16} ${CY} ${CX} ${CY - 120}Z"/>
+        <g class="foci"></g><g class="rays"></g>
+        <line class="obj" marker-end="url(#la)"/><line class="img" marker-end="url(#la)"/>
+        <text class="tag-o">obiect</text><text class="tag-i">imagine</text>
+      </svg>
+      <div class="readouts">
+        <dl class="energy six">
+          <div><dt>x₁</dt><dd id="x1"></dd></div><div><dt>x₂</dt><dd id="x2"></dd></div>
+          <div><dt>β = x₂/x₁</dt><dd id="be"></dd></div><div><dt>C = 1/f</dt><dd id="cc"></dd></div>
+        </dl>
+        <p class="explain" id="ex"></p>
+        <p class="hint">Apropie obiectul de focar și urmărește imaginea: trece prin infinit și devine virtuală (lupa). Liniile punctate sunt prelungiri ale razelor.</p>
+      </div>
+    </div>`;
+  const $ = id => root.querySelector('#' + id), q = s => root.querySelector(s);
+  const line = (x1, y1, x2, y2, cls) => `<line class="${cls}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+  // Prelungește dreapta prin (x1,y1)→(x2,y2) până la marginea din dreapta
+  const toEdge = (x1, y1, x2, y2) => { const k = (y2 - y1) / (x2 - x1); return [W, y1 + k * (W - x1)]; };
+
+  function draw() {
+    const f = st.f, x1 = -st.d, inf = Math.abs(st.d - f) < 0.01;
+    const x2 = inf ? Infinity : 1 / (1 / f + 1 / x1), beta = inf ? Infinity : x2 / x1, y2 = beta * h;
+    $('d-out').textContent = `${fmt(st.d, 1)} cm`; $('f-out').textContent = `${fmt(f, 1)} cm`;
+    $('x1').textContent = `${fmt(x1, 1)} cm`; $('cc').textContent = `${fmt(100 / f, 1)} δ`;
+    $('x2').textContent = inf ? '∞' : `${fmt(x2, 1)} cm`; $('be').textContent = inf ? '∞' : fmt(beta, 2);
+    $('ex').textContent = inf ? 'Obiectul e în focar: razele ies paralele și imaginea se formează la infinit.'
+      : x2 > 0 ? `Imagine reală, răsturnată, ${Math.abs(beta) > 1.01 ? 'mărită' : Math.abs(beta) < 0.99 ? 'micșorată' : 'egală cu obiectul'}.`
+      : 'Imagine virtuală, dreaptă, mărită: așa funcționează lupa.';
+
+    q('.foci').innerHTML = [[-f, 'F'], [f, "F′"], [-2 * f, '2F'], [2 * f, "2F′"]].map(([x, t]) =>
+      `<circle cx="${X(x)}" cy="${CY}" r="${t.length > 2 ? 2.5 : 4}" class="fp"/><text x="${X(x)}" y="${CY + 22}" class="ft">${t}</text>`).join('');
+
+    const tx = X(x1), ty = Y(h), lx = CX, ly = ty;
+    let r = '';
+    // Raza 1: paralelă cu axa, apoi prin F′
+    r += line(tx, ty, lx, ly, 'ray r1');
+    const [ex1, ey1] = toEdge(lx, ly, X(f), CY); r += line(lx, ly, ex1, ey1, 'ray r1');
+    // Raza 2: prin centrul optic, nedeviată
+    const [ex2, ey2] = toEdge(tx, ty, CX, CY); r += line(tx, ty, ex2, ey2, 'ray r2');
+    // Raza 3: prin focarul obiect, apoi paralelă cu axa (doar dacă obiectul e dincolo de focar)
+    if (st.d > f + 0.01) { const k = (CY - ty) / (X(-f) - tx), yl = ty + k * (CX - tx); r += line(tx, ty, CX, yl, 'ray r3') + line(CX, yl, W, yl, 'ray r3'); }
+    if (!inf && x2 < 0) { r += line(lx, ly, X(x2), Y(y2), 'ray r1 ext') + line(CX, CY, X(x2), Y(y2), 'ray r2 ext'); }
+    q('.rays').innerHTML = r;
+
+    const o = q('.obj'); o.setAttribute('x1', tx); o.setAttribute('y1', CY); o.setAttribute('x2', tx); o.setAttribute('y2', ty);
+    const im = q('.img'), show = !inf && Math.abs(X(x2) - CX) < W && Math.abs(y2) < 15;
+    im.style.display = show ? '' : 'none'; q('.tag-i').style.display = show ? '' : 'none';
+    if (show) {
+      im.setAttribute('x1', X(x2)); im.setAttribute('y1', CY); im.setAttribute('x2', X(x2)); im.setAttribute('y2', Y(y2));
+      im.classList.toggle('virt', x2 < 0);
+      const ti = q('.tag-i'); ti.setAttribute('x', X(x2)); ti.setAttribute('y', y2 > 0 ? Y(y2) - 10 : Y(y2) + 18);
+    }
+    const to = q('.tag-o'); to.setAttribute('x', tx); to.setAttribute('y', ty - 10);
+  }
+  [['d', 'd'], ['f', 'f']].forEach(([id, k]) => $(id).addEventListener('input', e => { st[k] = +e.target.value; draw(); }));
+  draw();
 }

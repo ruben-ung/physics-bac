@@ -15,22 +15,22 @@ const SYM = {
   0xB0: '°', 0xB1: '±', 0xB4: '×', 0xB3: '≥', 0xA3: '≤', 0xB9: '≠', 0xBB: '≈', 0xD7: '·', 0xD6: '√', 0xAE: '→', 0xAC: '←', 0xDE: '⇒', 0xA5: '∞',
   0xB6: '∂', 0xE5: 'Σ', 0xA2: '′', 0xB2: '″', 0xBE: '—', 0xBC: '…', 0x40: '≅',
 };
-const UNIT = '(?:mol|kg|K|s|m|J|N|Pa|A|V|W|Ω|C|h|L|g)';
+const UNIT = '(?:mol|kg|K|s|m|J|N|Pa|A|V|W|Ω|C|h|L|g|λ)';
 const decode = s => s.replace(/[-]/g, c => SYM[c.charCodeAt(0) - 0xF000] ?? '');
 const tidy = s => decode(s)
-  .replace(/·\s*10\s?([−-]?\d{1,2})(?=[\s,;.)]|[A-Za-zμΩ°%/]|$)/g, (_, e) => '·10' + sup(e))   // 6,02·1023 → 6,02·10²³
+  .replace(/[·⋅]\s*10\s?([−-]?\d{1,2})(?=[\s,;.)]|[A-Za-zμΩ°%/]|$)/g, (m, e) => m[0] + '10' + sup(e))   // 6,02·1023 → 6,02·10²³
   .replace(/\b10([−-]\d{1,2})(?=\s?[A-Za-zμΩ°%/]|[\s,;.)]|$)/g, (_, e) => '10' + sup(e))           // 10−3 kg → 10⁻³ kg
   .replace(/(=\s?)10(\d{1,2})(?=\s?(?:Pa|J|W|V|A|Ω|N|C|K|m|kg)\b)/g, (_, p, e) => p + '10' + sup(e))   // = 106Pa → = 10⁶Pa
-  .replace(new RegExp(`(\\b${UNIT})\\s?([−-]\\d)(?![\\d,])`, 'g'), (_, u, e) => u + sup(e))      // mol−1 → mol⁻¹
+  .replace(new RegExp(`((?<![A-Za-zăîâșț])(?:${UNIT}|Kg))\\s?([−-]\\d)(?![\\d,])`, 'g'), (_, u, e) => u + sup(e))      // mol−1, 2m−1 → mol⁻¹, 2m⁻¹
   .replace(/(\/|\d\s?)([cdm]?m)([23])(?![\d=])/g, (_, p, u, e) => p + u + sup(e))               // kg/m3, 0,05 m3 → m³
   .replace(/[ \t]+/g, ' ').replace(/\s+([.,;:])(?=\s|$)/g, '$1').trim();
 const SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '−': '⁻', '-': '⁻' };
 const sup = e => [...e].map(c => SUP[c]).join('');
 
-const SEC = { mecanica: /^A. MECANIC/, termo: /^B\. ELEMENTE DE TERMODINAMIC/, curent: /^C\. PRODUCEREA [ȘŞ]I UTILIZAREA/ };
+const SEC = { mecanica: /^A. MECANIC/, termo: /^B\. ELEMENTE DE TERMODINAMIC/, curent: /^C\. PRODUCEREA [ȘŞ]I UTILIZAREA/, optica: /^D\. OPTIC/ };
 const END = /^(Probă scrisă la Fizică|[A-D]. (MECANIC|ELEMENTE|PRODUCEREA|OPTIC))/;
 // Verificate de mână: fracții/radicali/exponenți pierduți pe care regulile generale nu îi prind.
-const MANUAL = [/η = Qced \|/, /Pmax = E ⋅ Isc \|/, /^E = 4Pmax/, /^CV = R γ − 1/, /η = Trece \| η = Tcald|η = Tcald \| η = Trece/, /W = I 2 ·/, /P = F · λ/];
+const MANUAL = [/η = Qced \|/, /Pmax = E ⋅ Isc \|/, /^E = 4Pmax/, /^CV = R γ − 1/, /η = Trece \| η = Tcald|η = Tcald \| η = Trece/, /W = I 2 ·/, /P = F · λ/, /Ec = hν 0/, /^β − 1 \| β/];
 const FIG =/figur|grafic|alăturat|reprezentat[ăe]? în/i;
 
 function section(lines, ch) {
@@ -56,7 +56,9 @@ function items(sec) {
     const text = tidy(raw.join(' ')).replace(/^[1-5]\.\s*/, '');
     const m = text.match(/^(.*?)\s*\ba\.\s+(.*?)\s+\bb\.\s+(.*?)\s+\bc\.\s+(.*?)\s+\bd\.\s+(.*?)\s*\(3p\)/s);
     if (!m) return { ok: false, why: 'opțiuni', text };
-    const fig = FIG.test(m[1]), o = m.slice(2, 6).map(x => x.trim());
+    // În variantele care sunt doar unități de măsură (fără „=” sau cifre), „s2”/„V2” sunt pătrate: s², V².
+    const unitsOnly = x => !/[=,\d]\s|\d,/.test(x) && /^[A-Za-zΩ·⋅⁻¹²³ \d\/−-]+$/.test(x);
+    const fig = FIG.test(m[1]), o = m.slice(2, 6).map(x => x.trim()).map(x => unitsOnly(x) ? x.replace(/(?<![A-Za-z])(V|s|m|A|J|N|Ω|K)([23])(?!\d)/g, (_, u, e) => u + sup(e)) : x);
     // Opțiuni identice sau un indice fără simbol ("2 < 1" din ρ2 < ρ1) înseamnă că s-a pierdut ceva la extragere.
     const lost = new Set(o).size < 4 || MANUAL.some(r => r.test(o.join(' | '))) || o.some(x => /(^|\s)\d\s?[<>=]\s?\d(\s|$)/.test(x));
     const bad = broken || lost;
@@ -102,7 +104,7 @@ for (const f of files) {
   const barFile = files.length && fs.readdirSync(dir).find(g => g === f.replace('_var_', '_bar_'));
   assert(barFile, 'lipsește baremul pentru ' + f);
   const barLines = fs.readFileSync(path.join(dir, barFile), 'utf8').split(/\r?\n/);
-  for (const ch of ['mecanica', 'termo', 'curent']) {
+  for (const ch of ['mecanica', 'termo', 'curent', 'optica']) {
     const sec = section(varLines, ch); if (!sec) continue;
     const { ans, res } = barem(barLines, ch);
     assert.equal(ans.length, 5, `răspunsuri lipsă în ${barFile} ${ch}`);
