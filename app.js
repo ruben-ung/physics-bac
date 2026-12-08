@@ -65,9 +65,9 @@ const chDone = c => c.lessons.filter(l => isRead(c, l)).length;
 const nextLesson = () => { for (const c of CHAPTERS) for (const l of c.lessons) if (!isRead(c, l)) return { c, l }; return null; };
 const steps = c => [
   ...c.lessons.map((l, i) => ({ id: l.id, n: String(i + 1), title: l.title, href: `#/${c.id}/${l.id}`, done: isRead(c, l) })),
-  { id: 'laborator', n: '◎', title: 'Laborator', href: `#/${c.id}/laborator` },
-  { id: 'probleme', n: '✎', title: 'Probleme rezolvate', href: `#/${c.id}/probleme` },
-  { id: 'test', n: '✓', title: 'Testul capitolului', href: `#/teste/${c.id}`, done: store.get('best', {})[c.id] != null },
+  { id: 'laborator', n: 'L', title: 'Laborator', href: `#/${c.id}/laborator` },
+  { id: 'probleme', n: 'P', title: 'Probleme rezolvate', href: `#/${c.id}/probleme` },
+  { id: 'test', n: 'T', title: 'Testul capitolului', href: `#/teste/${c.id}`, done: store.get('best', {})[c.id] != null },
 ];
 
 function ring(p, label = '') {
@@ -112,75 +112,63 @@ function home() {
   const best = store.get('best', {}), wrong = Object.keys(store.get('wrong', {})).length, nx = nextLesson();
   const totalL = CHAPTERS.reduce((n, c) => n + c.lessons.length, 0), doneL = CHAPTERS.reduce((n, c) => n + chDone(c), 0);
   const variants = new Set(BAC.map(m => m.pdf)).size;
+  const stations = [...CHAPTERS.map(c => ({ tag: c.tag, name: c.short, accent: c.accent, href: `#/${c.id}`, n: `${chDone(c)}/${c.lessons.length}`, done: chDone(c) === c.lessons.length })),
+    { icon: 'i-file', name: 'Modele bac', accent: 'volt', href: '#/bac', n: `${variants} var.` }, { icon: 'i-check', name: 'Testul final', accent: 'heat', href: '#/teste/mix', n: best.mix != null ? `${best.mix}/${MIX_SIZE}` : `${MIX_SIZE} într.` }];
+  let now = stations.findIndex(x => x.done === false); if (now < 0) now = best.mix != null ? 5 : 4;   // prima oprire neterminată
   app.innerHTML = `
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <p class="eyebrow">Bacalaureat · Fizică</p>
-        <h1>Fizica de bac, <em>pe înțeles.</em></h1>
-        <p class="lede"><b data-count="${totalL}">0</b> lecții scurte, <b data-count="${OWNQ.length + BACQ.length}">0</b> de întrebări și <b data-count="${variants}">0</b> de variante de bac, puse pe un traseu clar. Patru capitole, de la mecanică la optică, apoi subiecte reale și un test final.</p>
-        <div class="actions">
-          ${nx ? `<a class="btn primary" href="#/${nx.c.id}/${nx.l.id}">${doneL ? 'Continuă' : 'Începe'}: ${nx.l.title} ${arrow}</a>` : `<a class="btn primary" href="#/teste/mix">Fă testul final ${arrow}</a>`}
-          <a class="btn ghost" href="#/" data-scroll="traseu">Vezi traseul</a>
-        </div>
-        ${doneL ? `<p class="hero-progress"><span class="bar"><i style="--v:${doneL / totalL}"></i></span>${doneL} din ${totalL} lecții parcurse</p>` : ''}
-      </div>
-      <div class="hero-stage" aria-hidden="true">
-        <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
-        <div id="art" class="hero-art"></div>
+  <section class="nb-top wrap">
+    <p class="nb-date">Bacalaureat · Fizică</p>
+    <div class="nb-copy">
+      <h1>Fizica de bac,<br>pe înțeles.</h1>
+      <p class="nb-lede"><b data-count="${totalL}">0</b> lecții scurte, <b data-count="${OWNQ.length + BACQ.length}">0</b> de întrebări și <b data-count="${variants}">0</b> de variante oficiale de bac, pe un singur traseu: de la mecanică la subiectele reale.</p>
+      <div class="nb-act">
+        ${nx ? `<a class="pen" href="#/${nx.c.id}/${nx.l.id}"><span>${doneL ? 'Continuă' : 'Începe'}: ${nx.l.title}</span>${arrow}</a>` : `<a class="pen" href="#/teste/mix"><span>Fă testul final</span>${arrow}</a>`}
+        <a class="nb-link" href="#/bac">Modele de bac, cu barem</a>
       </div>
     </div>
+    <figure class="nb-fig">
+      <div class="nb-engine" id="nb-engine" aria-hidden="true"></div>
+      <figcaption><span>Fig. 1</span><span>Motorul Otto în patru timpi. Pistonul urmează diagrama p–V din lecția <a href="#/termo/motoare">Motoare termice</a>. Trage de el ca să-l rotești.</span></figcaption>
+    </figure>
   </section>
 
-  <section class="route wrap" id="traseu" aria-labelledby="tr-h">
-    <p class="eyebrow">Traseul tău</p>
-    <h2 id="tr-h">Șase opriri până la examen</h2>
-    <p class="lede">Fiecare capitol are lecții de câteva minute, un mini-quiz după fiecare lecție, un laborator interactiv și un test. La final exersezi pe subiecte reale.</p>
-    <ol class="path" data-stagger>
+  <nav class="nb-route wrap" aria-label="Traseul până la examen">
+    <ol class="nb-line" style="--now:${now}">
+      ${stations.map((s, k) => `<li class="st ch-${s.accent}${k < now ? ' done' : ''}${k === now ? ' now' : ''}"><a href="${s.href}"${k === now ? ' aria-current="step"' : ''}><i class="st-dot"></i><b>${s.icon ? `<svg><use href="#${s.icon}"/></svg>` : s.tag}</b><span class="st-name">${s.name}</span><span class="st-n">${s.n}</span></a></li>`).join('')}
+    </ol>
+  </nav>
+
+  <section class="nb-ex wrap" id="traseu" aria-labelledby="ex-h">
+    <h2 id="ex-h">Capitol cu capitol</h2>
+    <ol class="ex-list">
       ${CHAPTERS.map(c => {
         const d = chDone(c), n = c.lessons.length, next = c.lessons.find(l => !isRead(c, l));
-        return `<li class="node ch-${c.accent}${d === n ? ' done' : ''}">
-          <span class="dot">${c.tag}</span>
-          <a class="path-card" href="#/${c.id}">
-            <div class="pc-main">
-              <h3>${c.title}</h3>
-              <p>${c.blurb}</p>
-              <div class="pips" aria-label="${d} din ${n} lecții">${c.lessons.map(l => `<i class="${isRead(c, l) ? 'on' : ''}" title="${l.title}"></i>`).join('')}</div>
-            </div>
-            <div class="pc-side">
-              ${ring(d / n, `${Math.round(d / n * 100)}%`)}
-              <span class="pc-cta">${d === n ? (best[c.id] != null ? `Test: ${best[c.id]}/${OWNQ.filter(q => q.ch === c.id).length}` : 'Fă testul') : d ? `Continuă: ${next.title}` : 'Începe'} ${arrow}</span>
-            </div>
-          </a>
-        </li>`;
+        return `<li class="ex ch-${c.accent}${d === n ? ' done' : ''}"><a href="#/${c.id}">
+          ${d === n ? `<svg class="ex-tick" aria-label="capitol terminat"><use href="#i-check"/></svg>` : ''}<span class="ex-tag">${c.tag}</span>
+          <span class="ex-main"><h3>${c.title}</h3><span class="ex-blurb">${c.blurb}</span></span>
+          <span class="ex-boxes" role="img" aria-label="${d} din ${n} lecții citite">${c.lessons.map(l => `<i class="${isRead(c, l) ? 'on' : ''}"></i>`).join('')}</span>
+          <span class="ex-cta">${d === n ? (best[c.id] != null ? `Test: ${best[c.id]}/${OWNQ.filter(q => q.ch === c.id).length}` : 'Fă testul') : d ? `Continuă: ${next.title}` : 'Începe'} ${arrow}</span>
+        </a></li>`;
       }).join('')}
-      <li class="node ch-volt"><span class="dot">✎</span>
-        <a class="path-card" href="#/bac"><div class="pc-main"><h3>Modele de bac</h3><p>${variants} de variante oficiale, 2020–2026, cu subiect și barem. Lucrezi pe hârtie sau ca quiz.</p></div><div class="pc-side"><span class="pc-cta">Deschide ${arrow}</span></div></a></li>
-      <li class="node ch-heat"><span class="dot">★</span>
-        <a class="path-card" href="#/teste/mix"><div class="pc-main"><h3>Testul final</h3><p>${MIX_SIZE} de întrebări din toată materia și din subiectele reale, amestecate ca la examen.</p></div><div class="pc-side"><span class="pc-cta">${best.mix != null ? `Cel mai bun: ${best.mix}/${MIX_SIZE}` : 'Începe'} ${arrow}</span></div></a></li>
+      <li class="ex ch-volt"><a href="#/bac"><span class="ex-tag"><svg><use href="#i-file"/></svg></span><span class="ex-main"><h3>Modele de bac</h3><span class="ex-blurb">${variants} de variante oficiale, 2020–2026, cu subiect și barem. Lucrezi pe hârtie sau ca quiz.</span></span><span class="ex-boxes"></span><span class="ex-cta">Deschide ${arrow}</span></a></li>
+      <li class="ex ch-heat"><a href="#/teste/mix"><span class="ex-tag"><svg><use href="#i-check"/></svg></span><span class="ex-main"><h3>Testul final</h3><span class="ex-blurb">${MIX_SIZE} de întrebări din toată materia și din subiectele reale, amestecate ca la examen.</span></span><span class="ex-boxes"></span><span class="ex-cta">${best.mix != null ? `Cel mai bun: ${best.mix}/${MIX_SIZE}` : 'Începe'} ${arrow}</span></a></li>
     </ol>
   </section>
 
-  <section class="wrap quick" aria-label="Exersare rapidă">
-    <div class="tiles" data-stagger>
-      <a class="tile ch-volt" href="#/teste/rapid"><span class="t-ico"><svg><use href="#i-bolt"/></svg></span><h3>Quiz rapid</h3><p>${QUICK_SIZE} întrebări, două minute.</p></a>
-      <a class="tile ch-heat" href="${wrong ? '#/teste/gresite' : '#/teste'}"><span class="t-ico"><svg><use href="#i-check"/></svg></span><h3>Greșelile mele</h3><p>${wrong ? `${plural(wrong, 'întrebare', 'întrebări')} de reluat.` : 'Aici apar întrebările greșite, ca să le reiei.'}</p></a>
-      <a class="tile ch-mech" href="#/formule"><span class="t-ico"><svg><use href="#i-sigma"/></svg></span><h3>Fișe de formule</h3><p>Câte una pe capitol, cu căutare.</p></a>
-    </div>
+  <section class="nb-quick wrap" aria-labelledby="q-h">
+    <h2 id="q-h">Când ai doar câteva minute</h2>
+    <ul class="q-list">
+      <li><a href="#/teste/rapid"><b>Quiz rapid</b><span>${QUICK_SIZE} întrebări, cam două minute.</span>${arrow}</a></li>
+      <li><a href="${wrong ? '#/teste/gresite' : '#/teste'}"><b>Greșelile mele</b><span>${wrong ? `${plural(wrong, 'întrebare', 'întrebări')} de reluat.` : 'Aici apar întrebările greșite, ca să le reiei.'}</span>${arrow}</a></li>
+      <li><a href="#/formule"><b>Fișe de formule</b><span>Câte una pe capitol, cu căutare.</span>${arrow}</a></li>
+    </ul>
   </section>
 
   <section class="constants wrap" aria-labelledby="const-h">
     <h2 id="const-h">Constante de pe foaia de examen</h2>
-    <div class="const-grid" data-stagger>${CONSTANTS.map(([s, v, n]) => `<div><span class="sym">${s}</span><b>${v}</b><small>${n}</small></div>`).join('')}</div>
+    <div class="const-grid">${CONSTANTS.map(([s, v, n]) => `<div><span class="sym">${s.replace(/_(.+)/, '<sub>$1</sub>')}</span><b>${v}</b><small>${n}</small></div>`).join('')}</div>
   </section>`;
-  const path = app.querySelector('.path');
-  scrollHooks.push(() => {
-    const r = path.getBoundingClientRect(), mark = innerHeight * 0.62;
-    path.style.setProperty('--fill', clamp01((mark - r.top) / r.height).toFixed(4));
-    path.querySelectorAll('.node').forEach(n => n.classList.toggle('reached', n.getBoundingClientRect().top + 22 < mark));
-  });
-  app.querySelector('[data-scroll]').addEventListener('click', e => { e.preventDefault(); document.getElementById('traseu').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); });
-  import('./hero-art.js').then(m => cleanup.push(m.mount(document.getElementById('art'))));
+  import('./engine.js').then(m => cleanup.push(m.mount(document.getElementById('nb-engine'), { bare: true })));
 }
 
 /* ================= CAPITOL: privire de ansamblu ================= */
@@ -188,8 +176,7 @@ function chapterHead(c, extra = '') {
   const d = chDone(c), n = c.lessons.length;
   return `<section class="ch-head ch-${c.accent}"><div class="wrap">
     <a class="crumb" href="#/">← Traseul</a>
-    <p class="eyebrow">Capitolul ${c.tag}</p>
-    <h1>${c.title}</h1>
+    <h1><span class="h-tag">${c.tag}</span>${c.title}</h1>
     <p class="lede">${c.blurb}</p>
     <div class="ch-progress"><span class="bar"><i style="--v:${d / n}"></i></span><span>${d} din ${n} lecții</span></div>
     ${extra}
@@ -207,7 +194,7 @@ function overview(c) {
         const meta = lq ? `${plural(lq, 'întrebare', 'întrebări')} de verificare${sc != null ? ` · scor ${sc}/${lq}` : ''}`
           : s.id === 'laborator' ? 'Simulare interactivă' : s.id === 'probleme' ? `${plural(c.problems.length, 'problemă', 'probleme')} cu rezolvare` : `${OWNQ.filter(q => q.ch === c.id).length} de întrebări${best[c.id] != null ? ` · cel mai bun ${best[c.id]}` : ''}`;
         return `<li><a class="step${s.done ? ' done' : ''}${s.id === next?.id ? ' current' : ''}" href="${s.href}">
-          <span class="s-num">${s.done ? '✓' : s.n}</span>
+          <span class="s-num">${s.done ? '<svg class="ico-done" aria-label="făcut"><use href="#i-check"/></svg>' : s.n}</span>
           <span class="s-body"><b>${s.title}</b><small>${meta}</small></span>
           <span class="s-tag">${s.done ? 'Gata' : s.id === next?.id ? 'Urmează' : ''}</span>${arrow}
         </a></li>`;
@@ -232,7 +219,7 @@ function overview(c) {
 /* ================= LECȚIE (una pe pagină) ================= */
 function stepper(c, current) {
   return `<nav class="stepper ch-${c.accent}" aria-label="Pașii capitolului"><div class="wrap"><a class="st-ch" href="#/${c.id}"><span class="tag">${c.tag}</span><span>${c.short}</span></a>
-    <ol>${steps(c).map(s => `<li><a href="${s.href}" class="${s.done ? 'done' : ''}${s.id === current ? ' on' : ''}" title="${s.title}"${s.id === current ? ' aria-current="step"' : ''}>${s.done && s.id !== current ? '✓' : s.n}</a></li>`).join('')}</ol></div></nav>`;
+    <ol>${steps(c).map(s => `<li><a href="${s.href}" class="${s.done ? 'done' : ''}${s.id === current ? ' on' : ''}" title="${s.title}"${s.id === current ? ' aria-current="step"' : ''}>${s.done && s.id !== current ? '<svg class="ico-done" aria-label="făcut"><use href="#i-check"/></svg>' : s.n}</a></li>`).join('')}</ol></div></nav>`;
 }
 
 function pager(c, current) {
@@ -249,10 +236,9 @@ function lessonView(c, l) {
   app.innerHTML = `${stepper(c, l.id)}
   <div class="wrap ch-${c.accent} lesson-wrap">
     <article class="lesson-page">
-      <p class="num">Lecția ${i + 1} din ${c.lessons.length}</p>
       <h1>${l.title}</h1>
       ${l.blocks.map(block).join('')}
-      ${qs.length ? `<section class="check" aria-labelledby="chk-h"><div class="check-head"><p class="eyebrow">Verifică-te</p><h2 id="chk-h">${plural(qs.length, 'întrebare', 'întrebări')} despre lecție</h2></div><div class="mini" aria-live="polite"></div></section>` : ''}
+      ${qs.length ? `<section class="check" aria-labelledby="chk-h"><div class="check-head"><h2 id="chk-h">Verifică-te: ${plural(qs.length, 'întrebare', 'întrebări')}</h2></div><div class="mini" aria-live="polite"></div></section>` : ''}
       ${pager(c, l.id)}
     </article>
     <aside class="side reading" aria-label="Progresul în lecție">
@@ -281,7 +267,6 @@ function lessonView(c, l) {
 function labView(c) {
   app.innerHTML = `${stepper(c, 'laborator')}
   <div class="wrap ch-${c.accent}"><article class="lesson-page wide">
-    <p class="num">Laborator</p>
     <h1>${{ pv: 'Diagrama p–V, live', circuit: 'Circuitul simplu, live', incline: 'Planul înclinat, live', lens: 'Lentila convergentă, live' }[c.lab]}</h1>
     <p class="lede">Mută cursoarele și urmărește cum se schimbă mărimile. Încearcă întâi să ghicești rezultatul, apoi verifică.</p>
     <div id="lab-root" class="lab-root"></div>
@@ -293,7 +278,7 @@ function labView(c) {
 function problemsView(c) {
   app.innerHTML = `${stepper(c, 'probleme')}
   <div class="wrap ch-${c.accent}"><article class="lesson-page">
-    <p class="num">Exersează</p><h1>Probleme rezolvate</h1>
+    <h1>Probleme rezolvate</h1>
     <p class="lede">Încearcă singur fiecare problemă pe o foaie, apoi deschide rezolvarea.</p>
     <div data-stagger>${c.problems.map(p => `<details class="problem"><summary><span>${p.title}</span></summary><p class="stmt">${p.statement}</p><div class="sol"><span>Rezolvare</span><p>${p.solution}</p></div></details>`).join('')}</div>
     ${pager(c, 'probleme')}
@@ -367,7 +352,7 @@ function tests() {
     <div class="card-foot"><span>${score}</span>${arrow}</div></a>`;
   app.innerHTML = `
   <section class="ch-head"><div class="wrap">
-    <p class="eyebrow">Teste</p><h1>Verifică-te înainte de examen</h1>
+    <h1>Verifică-te înainte de examen</h1>
     <p class="lede">Alege cât timp ai: două minute pentru un quiz rapid, câteva minute pentru o lecție sau un test întreg ca la examen.</p>
   </div></section>
   <div class="wrap tests">
@@ -385,7 +370,7 @@ function tests() {
       return `<a class="chip${sc === n ? ' full' : ''}" href="#/teste/l-${c.id}-${l.id}">${l.title}<small>${sc != null ? `${sc}/${n}` : n}</small></a>`;
     }).join('')}</div></div>`).join('')}</div>
     <h2 class="t-h">Din subiectele de bac</h2>
-    <div class="cards">${card('#/bac', 'ch-volt', '✎', `${BACQ.length} itemi`, 'Modele de bac pe ani', 'Subiectul I din fiecare variantă oficială, ca quiz.', 'Alege varianta')}</div>
+    <div class="cards">${card('#/bac', 'ch-volt', 'E', `${BACQ.length} itemi`, 'Modele de bac pe ani', 'Subiectul I din fiecare variantă oficială, ca quiz.', 'Alege varianta')}</div>
   </div>`;
 }
 
@@ -425,7 +410,7 @@ function bac() {
   };
   app.innerHTML = `
   <section class="ch-head"><div class="wrap">
-    <p class="eyebrow">Modele de bac</p><h1>Subiectele din anii trecuți</h1>
+    <h1>Subiectele din anii trecuți</h1>
     <p class="lede">${variants.length} variante oficiale, din ${years.at(-1)} până în ${years[0]}, fiecare cu subiectul complet și baremul. Lucrează pe hârtie și verifică-te cu baremul, sau rezolvă subiectul I ca quiz.</p>
     <aside class="note paper"><span>Pe hârtie</span><p>La examen alegi <b>două arii</b> din patru și ai <b>3 ore</b>. Deschide subiectul, pune un cronometru, rezolvă, apoi corectează-te cu baremul. Fiecare arie are 45 de puncte, iar 10 puncte se dau din oficiu.</p></aside>
     <div class="bac-tools">
@@ -454,7 +439,7 @@ function formulas(c) {
   const keyTables = c.lessons.flatMap(l => l.blocks.filter(b => b.t === 'table' && b.key).map(b => ({ l, b })));
   app.innerHTML = `
   <section class="ch-head ch-${c.accent} slim"><div class="wrap">
-    <p class="eyebrow">Fișe de formule</p><h1>Formulele: ${c.short.toLowerCase()}</h1>
+    <h1>Formulele: ${c.short.toLowerCase()}</h1>
     <nav class="tabs" aria-label="Capitol">${CHAPTERS.map(x => `<a class="ch-${x.accent}" href="#/formule/${x.id}"${x === c ? ' aria-current="page"' : ''}><span class="tag">${x.tag}</span>${x.short}</a>`).join('')}</nav>
     <label class="search"><span class="sr">Caută o formulă</span><input id="q" type="search" placeholder="Caută în ${c.short.toLowerCase()}…" autocomplete="off"></label>
   </div></section>

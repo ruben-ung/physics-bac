@@ -85,12 +85,14 @@ function cycle(k) {
     q1: k.rho ? [Vc, p2, -4, -12] : [Vc, (p2 + p3) / 2, 8, 4], q2: [Vmax, p4, -20, -18], la: [Vc + 0.22, p2 * 0.45] };
 }
 
-export function mount(root) {
+// opts.bare: doar obiectul 3D, atârnat de două fire (pentru pagina de start), fără panouri și controale
+export function mount(root, opts = {}) {
   if (!root) return;
+  const bare = !!opts.bare;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let kind = 'otto', K = KINDS[kind], C = cycle(K), c = reduce ? 372 : 0, playing = !reduce, scrubbing = false;
 
-  root.innerHTML = `
+  root.innerHTML = bare ? '<div class="eng-stage"><canvas aria-hidden="true"></canvas></div>' : `
     <div class="eng-stage">
       <canvas aria-hidden="true"></canvas>
       <p class="eng-load">se încarcă motorul…</p>
@@ -123,6 +125,7 @@ export function mount(root) {
   // ---------- diagrama p–V (SVG) ----------
   let X, Y, cycPts;
   function drawStatic() {
+    if (bare) return;
     const vmin = C.Vc * 0.4, vmax = C.Vmax * 1.08, pm = C.p3 * 1.08;
     X = V => 36 + (V - vmin) / (vmax - vmin) * 244; Y = p => 183 - p / pm * 166;
     cycPts = Array.from({ length: C.P / 2 + 1 }, (_, i) => [X(C.vol(i * 2)), Y(C.pres(i * 2))]);
@@ -142,6 +145,7 @@ export function mount(root) {
   }
   let lastStroke = -1;
   function drawUI() {
+    if (bare) return;
     const [si, sp] = C.stage(c);
     if (si !== lastStroke) {
       lastStroke = si; tags.plug.textContent = K.carnot ? K.contact[si] : K.plug;
@@ -157,14 +161,14 @@ export function mount(root) {
   }
 
   // ---------- controale ----------
-  root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  if (!bare) root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
     root.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-checked', x === b));
     kind = b.dataset.v; K = KINDS[kind]; C = cycle(K); drawStatic(); layout?.(); c = 0; frame();
   }));
   const setPlay = v => { playing = v; play.textContent = v ? 'Pauză' : 'Pornește'; play.setAttribute('aria-label', v ? 'Pauză' : 'Pornește animația'); if (v) start(); };
-  play.addEventListener('click', () => setPlay(!playing));
-  slider.addEventListener('input', () => { scrubbing = true; if (playing) setPlay(false); c = +slider.value; frame(); });
-  slider.addEventListener('change', () => { scrubbing = false; });
+  play?.addEventListener('click', () => setPlay(!playing));
+  slider?.addEventListener('input', () => { scrubbing = true; if (playing) setPlay(false); c = +slider.value; frame(); });
+  slider?.addEventListener('change', () => { scrubbing = false; });
 
   drawStatic(); drawUI();
 
@@ -183,7 +187,7 @@ export function mount(root) {
 
   let placeTags = () => {};
   async function init() {
-    try { THREE = await import(THREE_URL); } catch { $('.eng-load').textContent = 'Scena 3D are nevoie de internet la prima deschidere.'; return; }
+    try { THREE = await import(THREE_URL); } catch { const ld = $('.eng-load'); if (ld) ld.textContent = 'Scena 3D are nevoie de internet la prima deschidere.'; return; }
     if (dead) return;
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -324,13 +328,14 @@ export function mount(root) {
       cam();
     };
     function cam() {
-      const az = userAz + (reduce ? 0 : 0.3 * Math.sin(t * 0.3)), el = 0.2, D = 10.6;
+      const az = userAz + (reduce ? 0 : 0.3 * Math.sin(t * 0.3)), el = 0.2, D = bare ? 9.3 : 10.6;
       camera.position.set(D * Math.sin(az) * Math.cos(el), target.y + D * Math.sin(el), D * Math.cos(az) * Math.cos(el));
       camera.lookAt(target);
     }
     // etichete HTML lângă piese, vizibile doar când piesa „lucrează”
     const v3 = new THREE.Vector3();
     placeTags = () => {
+      if (bare) return;
       const w = stage.clientWidth, h = stage.clientHeight;
       const win = (a, b) => ease((c - a) / 14) * (1 - ease((c - b + 14) / 14));
       const put = (el, x, y, z, a, side) => {
@@ -347,8 +352,8 @@ export function mount(root) {
 
     const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); frame(); };
     ro = new ResizeObserver(fit); ro.observe(stage);
-    canvas.addEventListener('pointerdown', onDown);
-    $('.eng-load').remove();
+    canvas.addEventListener("pointerdown", onDown);
+    $('.eng-load')?.remove();
     stage.classList.add('ready');
     fit(); start();
   }
