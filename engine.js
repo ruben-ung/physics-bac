@@ -31,10 +31,41 @@ const KINDS = {
     tex: () => String.raw`\eta = 1 - \frac{\rho^{\gamma} - 1}{\gamma\,\varepsilon^{\gamma-1}(\rho - 1)}`,
     params: 'ε = 18, ρ = V₃/V₂ = 2, γ = 1,4',
   },
+  carnot: {
+    carnot: true, eps: 3 * 2 ** 1.5,                              // gaz monoatomic: izoterme V₂/V₁ = 3, adiabate (T₁/T₂)^(1/(γ−1)) = 2^1,5
+    strokes: [
+      ['Destindere izotermă', 'Cilindrul e în contact cu sursa caldă (T₁). Gazul primește căldura Q₁ și se destinde la temperatură constantă.', '1 → 2'],
+      ['Destindere adiabatică', 'Cilindrul e izolat termic. Gazul se destinde mai departe fără schimb de căldură și se răcește până la T₂.', '2 → 3'],
+      ['Comprimare izotermă', 'Contact cu sursa rece (T₂). Pistonul comprimă gazul la temperatură constantă, iar gazul cedează căldura Q₂.', '3 → 4'],
+      ['Comprimare adiabatică', 'Din nou izolat termic. Comprimarea încălzește gazul înapoi la T₁ și ciclul se reia.', '4 → 1'],
+    ],
+    contact: ['sursa caldă · T₁', 'izolat termic', 'sursa rece · T₂', 'izolat termic'],
+    tex: () => String.raw`\eta_C = 1 - \frac{T_2}{T_1}`,
+    params: 'T₁ = 600 K și T₂ = 300 K (aici, gaz monoatomic). Niciun motor între aceleași temperaturi nu are randament mai mare',
+  },
 };
+const NAMES = { otto: 'Otto', diesel: 'Diesel', carnot: 'Carnot' };
+
+// Ciclul Carnot pe un singur tur de manivelă: destindere 0–180° (izotermă, apoi adiabată), comprimare 180–360°
+function carnot(k) {
+  const G = 5 / 3, Vc = 1 / (k.eps - 1), Vmax = Vc + 2 * r, T1 = 2, T2 = 1, VB = 3 * Vc, VD = Vmax / 3;
+  const vol = c => Vc + (l + r - pinY(rad(c)));
+  let a1 = 0; while (vol(a1) < VB) a1 += 0.5;                    // sfârșitul izotermei calde
+  let a3 = 180; while (vol(a3) > VD) a3 += 0.5;                  // sfârșitul izotermei reci
+  const pB = T1 / VB, pD = T2 / VD, bounds = [0, a1, 180, a3, 360];
+  const pres = c => { c %= 360; const V = vol(c); return c < 180 ? (V <= VB ? T1 / V : pB * (VB / V) ** G) : (V >= VD ? T2 / V : pD * (VD / V) ** G); };
+  const stage = c => { c %= 360; const i = c < a1 ? 0 : c < 180 ? 1 : c < a3 ? 2 : 3; return [i, (c - bounds[i]) / (bounds[i + 1] - bounds[i])]; };
+  const temp = c => { const [i, p] = stage(c); return [1, 1 - p, 0, p][i]; };   // 1 = T₁, 0 = T₂
+  const m1 = Math.sqrt(Vc * VB), m2 = Math.sqrt(VD * Vmax);
+  return { Vc, Vmax, P: 360, vol, pres, stage, temp, eta: 1 - T2 / T1, p3: T1 / Vc,
+    pts: [[Vc, T1 / Vc], [VB, pB], [Vmax, T2 / Vmax], [VD, pD]], names: ['1', '2', '3', '4'], guides: [0, 1, 2, 3],
+    off: [[-13, 5], [6, -6], [2, -8], [-4, 15]],
+    q1: [m1, T1 / m1, 8, -2], q2: [m2, T2 / m2, -6, 14], la: [VB * 1.15, pB * 1.05, 4, 0] };
+}
 
 // Termodinamica ciclului ideal (unități: arie piston = 1, p₀ = 1)
 function cycle(k) {
+  if (k.carnot) return carnot(k);
   const Vc = 1 / (k.eps - 1), Vmax = Vc + 2 * r, p2 = k.eps ** G, p3 = k.rho ? p2 : 2.5 * p2, V3 = k.rho ? k.rho * Vc : Vc;
   const vol = c => Vc + (l + r - pinY(rad(c)));
   let cb = 360;                                                // unghiul la care se termină arderea
@@ -48,7 +79,10 @@ function cycle(k) {
   };
   const p4 = p3 * (V3 / Vmax) ** G;
   const eta = k.rho ? 1 - (k.rho ** G - 1) / (G * k.eps ** (G - 1) * (k.rho - 1)) : 1 - k.eps ** (1 - G);
-  return { Vc, Vmax, p2, p3, p4, V3, vol, pres, cb, eta, pts: [[Vc, 1], [Vmax, 1], [Vc, p2], [V3, p3], [Vmax, p4]] };
+  return { Vc, Vmax, p2, p3, p4, V3, vol, pres, cb, eta, P: 720, stage: c => [Math.floor(c / 180), (c % 180) / 180],
+    pts: [[Vc, 1], [Vmax, 1], [Vc, p2], [V3, p3], [Vmax, p4]], names: ['0', '1', '2', '3', '4'], guides: [2, 3, 4],
+    off: [[-13, -5], [5, 13], [-13, 5], [k.rho ? 5 : -13, -6], [6, -7]],
+    q1: k.rho ? [Vc, p2, -4, -12] : [Vc, (p2 + p3) / 2, 8, 4], q2: [Vmax, p4, -20, -18], la: [Vc + 0.22, p2 * 0.45] };
 }
 
 export function mount(root) {
@@ -69,7 +103,7 @@ export function mount(root) {
       </div>
     </div>
     <div class="eng-side">
-      <div class="seg" role="radiogroup" aria-label="Motorul"><button type="button" role="radio" data-v="otto" aria-checked="true">Otto (benzină)</button><button type="button" role="radio" data-v="diesel" aria-checked="false">Diesel</button></div>
+      <div class="seg" role="radiogroup" aria-label="Motorul"><button type="button" role="radio" data-v="otto" aria-checked="true">Otto (benzină)</button><button type="button" role="radio" data-v="diesel" aria-checked="false">Diesel</button><button type="button" role="radio" data-v="carnot" aria-checked="false">Carnot (ideal)</button></div>
       <ol class="eng-strokes"></ol>
       <div class="eng-now" aria-live="polite"><p class="eng-seg"></p><p class="eng-ex"></p></div>
       <svg class="eng-pv" viewBox="0 0 300 210" role="img" aria-label="Diagrama p–V a ciclului; punctul arată starea gazului din cilindru">
@@ -91,34 +125,31 @@ export function mount(root) {
   function drawStatic() {
     const vmin = C.Vc * 0.4, vmax = C.Vmax * 1.08, pm = C.p3 * 1.08;
     X = V => 36 + (V - vmin) / (vmax - vmin) * 244; Y = p => 183 - p / pm * 166;
-    cycPts = Array.from({ length: 361 }, (_, i) => [X(C.vol(i * 2)), Y(C.pres(i * 2))]);
+    cycPts = Array.from({ length: C.P / 2 + 1 }, (_, i) => [X(C.vol(i * 2)), Y(C.pres(i * 2))]);
     const d = pts => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
     svg.querySelector('.pv-cyc').setAttribute('d', d(cycPts) + 'Z');
-    svg.querySelector('.pv-area').setAttribute('d', d(cycPts.slice(90, 271)) + 'Z');
-    svg.querySelector('.pv-guides').innerHTML = C.pts.slice(2).map(([V, p]) => `<path d="M${X(V).toFixed(1)} ${Y(p).toFixed(1)} H36 M${X(V).toFixed(1)} ${Y(p).toFixed(1)} V186"/>`).join('');
-    const off = [[-13, -5], [5, 13], [-13, 5], [K.rho ? 5 : -13, -6], [6, -7]];
-    svg.querySelector('.pv-pts').innerHTML = C.pts.map(([V, p], i) => `<circle cx="${X(V).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="2.4"/><text x="${(X(V) + off[i][0]).toFixed(1)}" y="${(Y(p) + off[i][1]).toFixed(1)}">${i}</text>`).join('')
-      + (K.rho ? `<text class="q1" x="${(X(C.Vc) - 4).toFixed(1)}" y="${(Y(C.p2) - 12).toFixed(1)}">Q₁</text>` : `<text class="q1" x="${(X(C.Vc) + 8).toFixed(1)}" y="${(Y((C.p2 + C.p3) / 2) + 4).toFixed(1)}">Q₁</text>`)
-      + `<text class="q2" x="${(X(C.Vmax) - 20).toFixed(1)}" y="${(Y(C.p4) - 18).toFixed(1)}">Q₂</text>`
-      + `<text class="la" x="${X(C.Vc + 0.22).toFixed(1)}" y="${Y(C.p2 * 0.45).toFixed(1)}">L = aria</text>`;
+    svg.querySelector('.pv-area').setAttribute('d', d(C.P === 360 ? cycPts : cycPts.slice(90, 271)) + 'Z');
+    svg.querySelector('.pv-guides').innerHTML = C.guides.map(i => C.pts[i]).map(([V, p]) => `<path d="M${X(V).toFixed(1)} ${Y(p).toFixed(1)} H36 M${X(V).toFixed(1)} ${Y(p).toFixed(1)} V186"/>`).join('');
+    const at = ([V, p, dx = 0, dy = 0]) => `x="${(X(V) + dx).toFixed(1)}" y="${(Y(p) + dy).toFixed(1)}"`;
+    svg.querySelector('.pv-pts').innerHTML = C.pts.map(([V, p], i) => `<circle cx="${X(V).toFixed(1)}" cy="${Y(p).toFixed(1)}" r="2.4"/><text ${at([V, p, ...C.off[i]])}>${C.names[i]}</text>`).join('')
+      + `<text class="q1" ${at(C.q1)}>Q₁</text><text class="q2" ${at(C.q2)}>Q₂</text><text class="la" ${at(C.la)}>L = aria</text>`;
     list.innerHTML = K.strokes.map(([n], i) => `<li><span>${i + 1}</span>${n}<i></i></li>`).join('');
     const f = $('.eng-f');
     if (window.katex) window.katex.render(K.tex(), f, { throwOnError: false }); else f.textContent = K.tex();
     $('.eng-v').textContent = '≈ ' + fmtp(C.eta);
-    $('.eng-par').textContent = `randamentul ciclului ${kind === 'otto' ? 'Otto' : 'Diesel'} ideal, cu ${K.params}`;
-    tags.plug.textContent = K.plug;
+    $('.eng-par').textContent = `randamentul ciclului ${NAMES[kind]}${K.carnot ? '' : ' ideal'}, cu ${K.params}`;
     lastStroke = -1;
   }
   let lastStroke = -1;
   function drawUI() {
-    const si = Math.floor(c / 180);
+    const [si, sp] = C.stage(c);
     if (si !== lastStroke) {
-      lastStroke = si;
+      lastStroke = si; tags.plug.textContent = K.carnot ? K.contact[si] : K.plug;
       [...list.children].forEach((li, i) => li.classList.toggle('on', i === si));
       segT.textContent = K.strokes[si][2]; exT.textContent = K.strokes[si][1];
     }
-    list.children[si].style.setProperty('--p', ((c % 180) / 180).toFixed(3));
-    const n = Math.floor(c / 2), x = X(C.vol(c)), y = Y(C.pres(c));
+    list.children[si].style.setProperty('--p', sp.toFixed(3));
+    const n = Math.floor((c % C.P) / 2), x = X(C.vol(c)), y = Y(C.pres(c));
     svg.querySelector('.pv-trail').setAttribute('d', [...cycPts.slice(0, n + 1), [x, y]].map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`).join(''));
     for (const s of ['.pv-dot', '.pv-halo']) { const e = svg.querySelector(s); e.setAttribute('cx', x.toFixed(1)); e.setAttribute('cy', y.toFixed(1)); }
     if (!scrubbing) slider.value = Math.floor(c);
@@ -144,7 +175,7 @@ export function mount(root) {
   function loop(now) {
     raf = 0; if (dead || !visible) return;
     const dt = clamp((now - last) / 1000, 0, 0.05);   // timestamp-ul rAF poate fi puțin înaintea lui performance.now() last = now; t += dt;
-    if (playing) c = (c + dt * RATE) % 720;
+    if (playing) c = (c + dt * RATE * (K.carnot && C.stage(c)[0] === 0 ? 0.45 : 1)) % 720;   // la Carnot, izoterma caldă e scurtă: o încetinim ca să se vadă
     frame();
     if (playing || drag) raf = requestAnimationFrame(loop);
   }
@@ -228,13 +259,17 @@ export function mount(root) {
     const injector = new THREE.Group(); scene.add(injector);
     { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.34, 24), dark); b.position.y = 0.2; injector.add(b);
       const h = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 6), steel); h.position.y = 0.06; injector.add(h); }
+    const col = h => new THREE.Color(h);
+    // Carnot: un rezervor deasupra chiulasei, care se aprinde cald sau rece cât timp e în contact cu gazul
+    const resMat = new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.6, roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0 });
+    const reservoir = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.2, 72), resMat); scene.add(reservoir);
+    const cHotRes = col('#ff7a2a'), cColdRes = col('#4f8fff'), cGasCold = col('#5d8fe0'), cGasHot = col('#ff9a4a');
     const sprayMat = new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     const spray = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.5, 40, 1, true).translate(0, -0.25, 0), sprayMat); scene.add(spray);
     const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex([[0, 'rgba(255,255,255,1)'], [0.15, 'rgba(255,214,150,0.9)'], [0.45, 'rgba(255,120,40,0.25)'], [1, 'rgba(255,90,20,0)']]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     scene.add(spark);
     const gasMat = new THREE.MeshBasicMaterial({ color: 0x6fa8ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
     const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1, 64), gasMat); scene.add(gas);
-    const col = h => new THREE.Color(h);
     const cBlue = col('#5d8fe0'), cBlue2 = col('#9cc0ff'), cAir = col('#8f9cad'), cAirHot = col('#e0a070'), cFlame = col('#ffcf8a'), cHot = col('#ff7a2a'), cSmoke = col('#6d655e');
 
     let headY = 0;
@@ -242,7 +277,8 @@ export function mount(root) {
       headY = r + l + 0.45 + C.Vc;                              // volumul mort = arie × Vc
       liner.scale.y = headY - linerBot; liner.position.y = (headY + linerBot) / 2;
       head.position.y = headY + 0.11; plug.position.y = injector.position.y = headY + 0.22;
-      plug.visible = !K.rho; injector.visible = !!K.rho;
+      plug.visible = !K.rho && !K.carnot; injector.visible = !!K.rho; reservoir.visible = !!K.carnot;
+      valves.forEach(v => v.visible = !K.carnot); reservoir.position.y = headY + 0.33;
       spark.position.set(0, headY - 0.04, 0); spray.position.set(0, headY - 0.01, 0);
     };
     layout();
@@ -259,6 +295,16 @@ export function mount(root) {
       const lift = (a, b) => (c > a && c < b) ? 0.075 * Math.sin(Math.PI * (c - a) / (b - a)) : 0;
       valves[0].position.y = headY - 0.02 - lift(0, 180);
       valves[1].position.y = headY - 0.02 - lift(540, 720);
+      if (K.carnot) {
+        const [si, sp] = C.stage(c), T = C.temp(c), touch = si === 0 ? 1 : si === 2 ? -1 : 0;
+        const on = Math.abs(touch) * Math.min(1, Math.sin(Math.PI * sp) * 4);
+        resMat.emissive.copy(touch < 0 ? cColdRes : cHotRes); resMat.emissiveIntensity = 1.4 * on;
+        fire.position.set(0, crownY + 0.2, 0.3); fire.intensity = 5 * T;
+        crownMat.emissiveIntensity = 0.15 + 0.9 * T;
+        gasMat.color.copy(cGasCold).lerp(cGasHot, T); gasMat.opacity = 0.22 + 0.12 * T;
+        spark.material.opacity = 0; sprayMat.opacity = 0;
+        cam(); return;
+      }
       const cb = C.cb;
       const heat = c >= 356 && c < 540 ? ease((c - 356) / 8) * (c < cb ? 1 : 1 - 0.65 * (c - cb) / (540 - cb)) : 0;
       const flash = !K.rho && c >= 352 && c < 400 ? Math.exp(-(((c - 360) / 9) ** 2)) : 0;
@@ -275,10 +321,13 @@ export function mount(root) {
         else { const k = clamp((c - cb - 6) / (540 - cb - 6)); cl = cFlame.clone().lerp(cHot, ease(k * 2)).lerp(cSmoke, ease((k - 0.5) * 2)); op = mix(0.75, 0.22, ease(k)); }
       } else { cl = cSmoke; op = mix(0.22, 0.05, (c - 540) / 180); }
       gasMat.color.copy(cl); gasMat.opacity = op;
+      cam();
+    };
+    function cam() {
       const az = userAz + (reduce ? 0 : 0.3 * Math.sin(t * 0.3)), el = 0.2, D = 10.6;
       camera.position.set(D * Math.sin(az) * Math.cos(el), target.y + D * Math.sin(el), D * Math.cos(az) * Math.cos(el));
       camera.lookAt(target);
-    };
+    }
     // etichete HTML lângă piese, vizibile doar când piesa „lucrează”
     const v3 = new THREE.Vector3();
     placeTags = () => {
@@ -290,6 +339,7 @@ export function mount(root) {
         el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) translate(${side < 0 ? 'calc(-100% - 14px)' : '14px'}, -50%)`;
         el.style.opacity = a.toFixed(3); el.classList.toggle('left', side < 0);
       };
+      if (K.carnot) { tags.in.style.opacity = tags.out.style.opacity = 0; put(tags.plug, 0, headY + 0.46, 0, 1, 1); return; }
       put(tags.in, -0.3, headY - 0.06, 0, win(0, 180), -1);
       put(tags.out, 0.3, headY - 0.06, 0, win(540, 720), 1);
       put(tags.plug, 0, headY + 0.4, 0, win(345, K.rho ? C.cb + 30 : 420), 1);
