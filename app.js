@@ -1,5 +1,6 @@
 import { CHAPTERS, CONSTANTS, UNITS } from './data.js';
 import { BAC } from './bac.js';
+import { mountCiorna } from './ciorna.js';
 
 const app = document.getElementById('app');
 const byId = Object.fromEntries(CHAPTERS.map(c => [c.id, c]));
@@ -303,39 +304,51 @@ function problemsView(c) {
 }
 
 /* ================= QUIZ (pagină întreagă sau în lecție) ================= */
+// După răspuns: trimite la lecția din care vine întrebarea (sau la capitol, pentru subiectele de bac)
+function lessonLink(q) {
+  const c = byId[q.ch], l = q.l && c.lessons.find(x => x.id === q.l);
+  return `<p class="why-link"><a href="#/${c.id}${l ? `/${l.id}` : ''}">${l ? `Recitește lecția: ${l.title}` : `Recapitulează capitolul: ${c.title}`}</a></p>`;
+}
+
 function runQuiz(box, t, { inline = false, onDone } = {}) {
   const qs = t.ordered ? t.quiz : shuffle(t.quiz);
   let idx = 0, score = 0;
+  // ciorna stă lângă întrebare pe ecran lat; în lecții și pe telefon e strânsă și se deschide la cerere
+  const wide = !inline && matchMedia('(min-width: 1100px)').matches;
+  box.innerHTML = `<div class="quiz-grid${inline ? ' inline' : ''}"><div class="quiz-main"></div><details class="ciorna-wrap"${wide ? ' open' : ''}><summary>Ciornă pentru calcule</summary><div class="ciorna"></div></details></div>`;
+  const main = box.querySelector('.quiz-main'), cn = mountCiorna(box.querySelector('.ciorna'));
   const draw = () => {
     if (idx === qs.length) {
       const best = store.get('best', {}); best[t.id] = Math.max(best[t.id] ?? 0, score); store.set('best', best);
       onDone?.();
       const pct = score / qs.length;
-      box.innerHTML = `<div class="result${inline ? ' small' : ''}">
+      box.querySelector('.ciorna-wrap').hidden = true;
+      main.innerHTML = `<div class="result${inline ? ' small' : ''}">
         ${ring(pct, `${score}/${qs.length}`)}
         <p>${pct >= 0.9 ? 'Excelent, ai prins tot.' : pct >= 0.6 ? 'Bine. Uită-te încă o dată la explicațiile greșite.' : 'Recitește lecția și reia întrebările.'}</p>
         <div class="actions"><button class="btn ${inline ? 'ghost' : 'primary'}" data-again>${t.mixed ? 'Alt set de întrebări' : 'Reia'}</button>${inline ? '' : `<a class="btn ghost" href="${t.back || '#/teste'}">Înapoi</a>`}</div></div>`;
-      requestAnimationFrame(() => requestAnimationFrame(() => box.querySelectorAll('.ring-fg').forEach(r => r.setAttribute('stroke-dashoffset', r.dataset.to))));
-      if (pct >= 0.9) burst(box.querySelector('.ring'));
-      box.querySelector('[data-again]').onclick = () => runQuiz(box, t.mixed ? testById(t.id) : t, { inline, onDone });
+      requestAnimationFrame(() => requestAnimationFrame(() => main.querySelectorAll('.ring-fg').forEach(r => r.setAttribute('stroke-dashoffset', r.dataset.to))));
+      if (pct >= 0.9) burst(main.querySelector('.ring'));
+      main.querySelector('[data-again]').onclick = () => runQuiz(box, t.mixed ? testById(t.id) : t, { inline, onDone });
       return;
     }
     const q = qs[idx], c = byId[q.ch];
-    box.innerHTML = `<div class="qcard">
+    cn.clear();
+    main.innerHTML = `<div class="qcard">
       <div class="q-top"><span>${idx + 1} / ${qs.length}</span>${t.mixed ? `<span class="q-src ch-${c.accent}"><span class="tag">${c.tag}</span>${q.src || c.short}</span>` : ''}<span>Scor ${score}</span></div>
       <div class="q-bar"><i style="--v:${idx / qs.length}"></i></div>
       <h2 class="q">${q.q}</h2>
       <div class="opts in" data-stagger>${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span><span class="ot">${o}</span></button>`).join('')}</div>
       <div class="why" hidden></div></div>`;
-    box.querySelectorAll('[data-stagger]').forEach(g => [...g.children].forEach((el, i) => el.style.setProperty('--i', i)));
-    math(box);
-    box.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
+    main.querySelectorAll('[data-stagger]').forEach(g => [...g.children].forEach((el, i) => el.style.setProperty('--i', i)));
+    math(main);
+    main.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
       const ok = +b.dataset.i === q.a; if (ok) score++;
       const wrong = store.get('wrong', {}); if (ok) delete wrong[q.id]; else wrong[q.id] = 1; store.set('wrong', wrong);
-      box.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (+x.dataset.i === q.a) x.classList.add('right'); });
+      main.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (+x.dataset.i === q.a) x.classList.add('right'); });
       if (!ok) b.classList.add('wrong');
-      const why = box.querySelector('.why'); why.hidden = false;
-      why.innerHTML = `<p><b>${ok ? 'Corect.' : 'Greșit.'}</b> ${q.why ?? `Răspunsul corect este <b>${'abcd'[q.a]}</b>, conform baremului oficial.`}</p><button class="btn primary" data-next>${idx + 1 === qs.length ? 'Vezi rezultatul' : 'Următoarea'} ${arrow}</button>`;
+      const why = main.querySelector('.why'); why.hidden = false;
+      why.innerHTML = `<p><b>${ok ? 'Corect.' : 'Greșit.'}</b> ${q.why ?? `Răspunsul corect este <b>${'abcd'[q.a]}</b>, conform baremului oficial.`}</p>${inline ? '' : lessonLink(q)}<button class="btn primary" data-next>${idx + 1 === qs.length ? 'Vezi rezultatul' : 'Următoarea'} ${arrow}</button>`;
       math(why); const n = why.querySelector('[data-next]'); n.focus({ preventScroll: true }); n.onclick = () => { idx++; draw(); };
     }));
   };
