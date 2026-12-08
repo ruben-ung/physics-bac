@@ -1,0 +1,489 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T20:50:15+00:00",
+  "title": "Design System: fizicăbac",
+  "extensions": {
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page h1, Archivo at width 118%."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section h2."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Row titles."
+      },
+      "pen-cta": {
+        "displayName": "Pen CTA",
+        "purpose": "The single next-step link."
+      },
+      "chapter-letter": {
+        "displayName": "Chapter Letter",
+        "purpose": "A-D in the chapter pen."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "Intro copy, max 46ch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Counts, figure numbers, stepper digits; mono, tabular."
+      },
+      "number": {
+        "displayName": "Number",
+        "purpose": "Constants and inline figures."
+      },
+      "symbol": {
+        "displayName": "Symbol",
+        "purpose": "Physics symbols, KaTeX_Math italic."
+      }
+    },
+    "shadows": [
+      {
+        "name": "outline-hairline",
+        "value": "inset 0 0 0 1px rgba(233, 230, 223, 0.1)",
+        "purpose": "Drawn block outline (inner-page tiles). Not a cast shadow."
+      },
+      {
+        "name": "outline-rule",
+        "value": "inset 0 0 0 1px rgba(233, 230, 223, 0.2)",
+        "purpose": "Drawn outline: figure plate, ghost button, chips."
+      },
+      {
+        "name": "row-rule",
+        "value": "inset 0 -1px 0 rgba(233, 230, 223, 0.2)",
+        "purpose": "Rule under a list row."
+      },
+      {
+        "name": "nav-current",
+        "value": "inset 0 -2px 0 #e9e6df",
+        "purpose": "Current nav item underline."
+      },
+      {
+        "name": "station-now",
+        "value": "inset 0 0 0 2px #e9e6df, 0 0 0 5px #11151b, 0 0 0 6px var(--accent)",
+        "purpose": "Current route station ring with chapter-pen halo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "State transitions and arrow nudges (0.25s, 3-4px)."
+      },
+      {
+        "name": "pen-write",
+        "value": "scaleX(0) to 1, cubic-bezier(0.65, 0, 0.35, 1)",
+        "purpose": "Pen underline (0.9s, 0.5s delay) and route line (1.2s, 0.3s delay) draw on load."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation and transition 0.001ms",
+        "purpose": "prefers-reduced-motion: both lines appear fully drawn."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "720px"
+      },
+      {
+        "name": "stack",
+        "value": "860px"
+      },
+      {
+        "name": "inner-toc",
+        "value": "960px"
+      },
+      {
+        "name": "margin-note",
+        "value": "1100px"
+      }
+    ],
+    "grid": {
+      "square": "20px",
+      "lineColor": "rgba(233, 230, 223, 0.045)",
+      "backgroundPositionX": "max(var(--gutter), calc(50% + 10px - var(--wrap) / 2))",
+      "marginRuleLeft": "calc(max(var(--gutter), 50% - var(--wrap) / 2) - 40px)",
+      "below1100": "text column padding-left calc(var(--gutter) + 20px); margin rule at calc(var(--gutter) + 6px)",
+      "lists": "exercise list, quick list and constants sheet repaint the grid from their own top edge (background-position 0 -1px)"
+    },
+    "colorMeta": {
+      "night-page": {
+        "role": "neutral",
+        "displayName": "Night Page",
+        "canonical": "#11151b",
+        "tonalRamp": [
+          "#0a0c10",
+          "#0c0e13",
+          "#0d1115",
+          "#0f1318",
+          "#11151b",
+          "#4a4d50",
+          "#848586",
+          "#bebdbb"
+        ]
+      },
+      "night-page-deep": {
+        "role": "neutral",
+        "displayName": "Night Page Deep",
+        "canonical": "#0e1217",
+        "tonalRamp": [
+          "#090c0f",
+          "#0a0d11",
+          "#0c0f13",
+          "#0d1015",
+          "#0e1217",
+          "#484b4d",
+          "#828484",
+          "#bdbcba"
+        ]
+      },
+      "figure-well": {
+        "role": "neutral",
+        "displayName": "Figure Well",
+        "canonical": "#0d1015",
+        "tonalRamp": [
+          "#090b0f",
+          "#0a0c10",
+          "#0b0e12",
+          "#0c0f13",
+          "#0d1015",
+          "#48494c",
+          "#828282",
+          "#bcbcb9"
+        ]
+      },
+      "slate-sheet": {
+        "role": "neutral",
+        "displayName": "Slate Sheet",
+        "canonical": "#151a21",
+        "tonalRamp": [
+          "#0b0d11",
+          "#0d1015",
+          "#101419",
+          "#12171d",
+          "#151a21",
+          "#4e5155",
+          "#868888",
+          "#bebebc"
+        ]
+      },
+      "slate-sheet-raised": {
+        "role": "neutral",
+        "displayName": "Slate Sheet Raised",
+        "canonical": "#1b212a",
+        "tonalRamp": [
+          "#0c0f13",
+          "#101319",
+          "#13181e",
+          "#171c24",
+          "#1b212a",
+          "#52565c",
+          "#898b8d",
+          "#c0c0be"
+        ]
+      },
+      "paper-ink": {
+        "role": "primary",
+        "displayName": "Paper Ink",
+        "canonical": "#e9e6df",
+        "tonalRamp": [
+          "#353637",
+          "#626261",
+          "#8f8e8b",
+          "#bcbab5",
+          "#e9e6df",
+          "#eceae3",
+          "#f0eee8",
+          "#f4f1ec"
+        ]
+      },
+      "faded-ink": {
+        "role": "neutral",
+        "displayName": "Faded Ink",
+        "canonical": "#bdbab3",
+        "tonalRamp": [
+          "#2c2d2e",
+          "#50504f",
+          "#757471",
+          "#999792",
+          "#bdbab3",
+          "#ccc9c2",
+          "#dad8d2",
+          "#e8e6e1"
+        ]
+      },
+      "pencil-grey": {
+        "role": "neutral",
+        "displayName": "Pencil Grey",
+        "canonical": "#8d929a",
+        "tonalRamp": [
+          "#232529",
+          "#3d4045",
+          "#585c62",
+          "#72777e",
+          "#8d929a",
+          "#a8abb0",
+          "#c2c4c5",
+          "#dcdcda"
+        ]
+      },
+      "grid-ink": {
+        "role": "neutral",
+        "displayName": "Grid Ink",
+        "canonical": "rgba(233, 230, 223, 0.045)"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(233, 230, 223, 0.1)"
+      },
+      "rule-line": {
+        "role": "neutral",
+        "displayName": "Rule Line",
+        "canonical": "rgba(233, 230, 223, 0.2)"
+      },
+      "pen-blue-mecanica": {
+        "role": "secondary",
+        "displayName": "Gel-Pen Blue (A, Mecanica)",
+        "canonical": "#7aa2ff",
+        "tonalRamp": [
+          "#1f283d",
+          "#36476e",
+          "#4c659e",
+          "#6384cf",
+          "#7aa2ff",
+          "#99b7fb",
+          "#b8ccf8",
+          "#d8e0f4"
+        ]
+      },
+      "pen-amber-termo": {
+        "role": "secondary",
+        "displayName": "Gel-Pen Amber (B, Termodinamica)",
+        "canonical": "#f0b04a",
+        "tonalRamp": [
+          "#362b19",
+          "#654c25",
+          "#936e32",
+          "#c28f3e",
+          "#f0b04a",
+          "#f2c174",
+          "#f4d29d",
+          "#f5e4c6"
+        ]
+      },
+      "pen-green-curent": {
+        "role": "secondary",
+        "displayName": "Gel-Pen Green (C, Curent continuu)",
+        "canonical": "#5cc28a",
+        "tonalRamp": [
+          "#192f26",
+          "#2a543f",
+          "#3a7858",
+          "#4b9d71",
+          "#5cc28a",
+          "#83cfa4",
+          "#aadcbd",
+          "#d0e8d6"
+        ]
+      },
+      "pen-rose-optica": {
+        "role": "secondary",
+        "displayName": "Gel-Pen Rose (D, Optica)",
+        "canonical": "#f07c9a",
+        "tonalRamp": [
+          "#362129",
+          "#653845",
+          "#934e62",
+          "#c2657e",
+          "#f07c9a",
+          "#f29ab0",
+          "#f4b8c5",
+          "#f5d7da"
+        ]
+      },
+      "margin-red": {
+        "role": "tertiary",
+        "displayName": "Margin Red",
+        "canonical": "#e5564b",
+        "tonalRamp": [
+          "#341919",
+          "#602826",
+          "#8d3832",
+          "#b9473f",
+          "#e5564b",
+          "#ea7e74",
+          "#eea69e",
+          "#f2cdc7"
+        ]
+      },
+      "correct-green": {
+        "role": "tertiary",
+        "displayName": "Correct Green",
+        "canonical": "#7fd18b",
+        "tonalRamp": [
+          "#203226",
+          "#385a3f",
+          "#4f8159",
+          "#67a972",
+          "#7fd18b",
+          "#9ddaa4",
+          "#bbe3be",
+          "#d9ecd7"
+        ]
+      },
+      "margin-rule": {
+        "role": "tertiary",
+        "displayName": "Margin Rule",
+        "canonical": "rgba(229, 86, 75, 0.45)"
+      },
+      "scrollbar-graphite": {
+        "role": "neutral",
+        "displayName": "Scrollbar Graphite",
+        "canonical": "#3a414c",
+        "tonalRamp": [
+          "#12151a",
+          "#1c2026",
+          "#262b33",
+          "#30363f",
+          "#3a414c",
+          "#696e75",
+          "#989b9e",
+          "#c8c8c7"
+        ]
+      }
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink rectangle for primary actions on inner pages.",
+      "html": "<button class=\"ds-btn-primary\">Următorul pas <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border:0;border-radius:0;background:var(--ink,#e9e6df);color:#11151b;font:600 15px 'Atkinson Hyperlegible Next',system-ui,sans-serif;cursor:pointer;transition:transform .18s cubic-bezier(.22,1,.36,1),background-color .2s}.ds-btn-primary svg{transition:transform .25s cubic-bezier(.22,1,.36,1)}.ds-btn-primary:hover{background:#fff}.ds-btn-primary:hover svg{transform:translateX(3px)}.ds-btn-primary:active{transform:scale(.97)}.ds-btn-primary:focus-visible{outline:2px solid var(--ink,#e9e6df);outline-offset:3px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Outlined secondary action.",
+      "html": "<button class=\"ds-btn-ghost\">Înapoi la capitol</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border:0;border-radius:0;background:transparent;color:var(--ink,#e9e6df);box-shadow:inset 0 0 0 1px rgba(233,230,223,.2);font:600 15px 'Atkinson Hyperlegible Next',system-ui,sans-serif;cursor:pointer;transition:background-color .2s}.ds-btn-ghost:hover{background:var(--surface,#151a21)}.ds-btn-ghost:active{transform:scale(.97)}.ds-btn-ghost:focus-visible{outline:2px solid var(--ink,#e9e6df);outline-offset:3px}"
+    },
+    {
+      "name": "Pen CTA",
+      "kind": "custom",
+      "refersTo": "pen-link",
+      "description": "The single next step, underlined in pen; the underline writes itself on load.",
+      "html": "<a class=\"ds-pen\" href=\"#\">Începe: Mărimi fizice și vectori <svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a>",
+      "css": ".ds-pen{position:relative;display:inline-flex;align-items:center;gap:12px;min-height:48px;padding:0 2px;color:var(--ink,#e9e6df);text-decoration:none;font:650 22px/1.2 Archivo,'Arial Narrow',sans-serif;font-stretch:108%}.ds-pen::after{content:'';position:absolute;left:0;right:0;bottom:4px;height:3px;background:var(--ink,#e9e6df);transform-origin:left;animation:ds-pen-write .9s cubic-bezier(.65,0,.35,1) .5s both}.ds-pen svg{transition:transform .25s cubic-bezier(.22,1,.36,1)}.ds-pen:hover::after{background:#fff}.ds-pen:hover svg{transform:translateX(4px)}.ds-pen:focus-visible{outline:2px solid var(--ink,#e9e6df);outline-offset:3px}@keyframes ds-pen-write{from{transform:scaleX(0)}}@media (prefers-reduced-motion:reduce){.ds-pen::after{animation:none}}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "Top bar links; current section underlined in paper ink.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\">Mecanică</a><a href=\"#\" aria-current=\"page\">Termo</a><a href=\"#\">Curent</a><a href=\"#\">Optică</a></nav>",
+      "css": ".ds-nav{display:flex;gap:4px;height:60px;align-items:center;background:#11151b;border-bottom:1px solid rgba(233,230,223,.2);padding:0 16px}.ds-nav a{display:flex;align-items:center;min-height:40px;padding:0 14px;color:#bdbab3;text-decoration:none;font:500 15px 'Atkinson Hyperlegible Next',system-ui,sans-serif;transition:color .2s}.ds-nav a:hover{color:#e9e6df}.ds-nav a[aria-current]{color:#e9e6df;box-shadow:inset 0 -2px 0 #e9e6df}.ds-nav a:focus-visible{outline:2px solid #e9e6df;outline-offset:3px}"
+    },
+    {
+      "name": "Tag Chip",
+      "kind": "chip",
+      "description": "Chapter letter in its pen, outlined, square.",
+      "html": "<span class=\"ds-tag\">B</span>",
+      "css": ".ds-tag{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:0;font:500 14px 'Atkinson Hyperlegible Mono',ui-monospace,monospace;color:#f0b04a;background:transparent;box-shadow:inset 0 0 0 1px rgba(233,230,223,.2)}"
+    },
+    {
+      "name": "Exercise Row",
+      "kind": "custom",
+      "refersTo": "exercise-row",
+      "description": "Chapter as a ruled exercise: letter, title and blurb, lesson boxes, CTA; red tick in the margin when finished.",
+      "html": "<a class=\"ds-ex\" href=\"#\" style=\"--accent:#7aa2ff\"><svg class=\"ds-ex-tick\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M5 12l5 5L20 7\"/></svg><span class=\"ds-ex-tag\">A</span><span><b>Mecanică</b><br><small>Cinematică, dinamică, energie și impuls.</small></span><span class=\"ds-ex-boxes\"><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i></span><span class=\"ds-ex-cta\">Continuă →</span></a>",
+      "css": ".ds-ex{position:relative;display:grid;grid-template-columns:60px 1fr auto auto;gap:24px;align-items:center;min-height:100px;padding:20px 0;margin-left:50px;color:#e9e6df;text-decoration:none;box-shadow:inset 0 -1px 0 rgba(233,230,223,.2);transition:background-color .2s;font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif}.ds-ex:hover{background:rgba(233,230,223,.03)}.ds-ex:focus-visible{outline:2px solid #e9e6df;outline-offset:3px}.ds-ex b{font:600 20px/1.25 Archivo,sans-serif;font-stretch:108%}.ds-ex small{color:#bdbab3;font-size:16px}.ds-ex-tick{position:absolute;left:-46px;top:50%;width:22px;height:22px;margin-top:-11px;color:#e5564b}.ds-ex-tag{font:700 34px/1 Archivo,sans-serif;color:var(--accent);text-align:center}.ds-ex-boxes{display:flex;gap:4px}.ds-ex-boxes i{width:14px;height:14px;box-shadow:inset 0 0 0 1.5px rgba(233,230,223,.2)}.ds-ex-boxes i.on{background:var(--accent);box-shadow:none}.ds-ex-cta{font-weight:700;white-space:nowrap}"
+    },
+    {
+      "name": "Figure Plate",
+      "kind": "card",
+      "description": "Outlined, unfilled figure with its numbered caption inside the outline.",
+      "html": "<figure class=\"ds-fig\"><div class=\"ds-fig-stage\"></div><figcaption><span>Fig. 1</span><span>Motorul Otto în patru timpi.</span></figcaption></figure>",
+      "css": ".ds-fig{margin:0}.ds-fig-stage{height:200px;box-shadow:inset 0 0 0 1px rgba(233,230,223,.2)}.ds-fig figcaption{display:flex;gap:12px;padding:10px 12px;border:1px solid rgba(233,230,223,.2);border-top:0;font:14px 'Atkinson Hyperlegible Next',system-ui,sans-serif;color:#8d929a}.ds-fig figcaption>span:first-child{flex:none;font-family:'Atkinson Hyperlegible Mono',ui-monospace,monospace;color:#bdbab3}"
+    },
+    {
+      "name": "Constants Cell",
+      "kind": "custom",
+      "refersTo": "constants-cell",
+      "description": "One cell of the exam constants sheet.",
+      "html": "<div class=\"ds-const\"><span class=\"sym\">g</span><b>10 m/s²</b><small>accelerația gravitațională</small></div>",
+      "css": ".ds-const{display:grid;gap:4px;width:240px;min-height:120px;padding:22px 24px;box-shadow:inset 0 0 0 1px rgba(233,230,223,.2);color:#e9e6df}.ds-const .sym{font:italic 400 22px KaTeX_Math,'Cambria Math',serif}.ds-const b{font:500 17px 'Atkinson Hyperlegible Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}.ds-const small{color:#8d929a;font:13px 'Atkinson Hyperlegible Next',system-ui,sans-serif}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night-Page Notebook",
+    "overview": "The site is the squared notebook Romanian students actually solve physics in, turned to a black page. A 20 px (5 mm) grid in faint paper ink covers the whole page and every list; a red margin rule runs two squares to the left of the text column; set type (never handwriting) sits on the squares. Nothing floats: blocks are ruled off with 1 px lines, corners are square, and there are no glows, glass or gradients.\n\nColour is ink, not fill. Paper-white ink carries the text, and the four gel-pen chapter colours (A blue, B amber, C green, D rose) mark which chapter something belongs to: chapter letters, filled progress boxes, arrows, the halo on the current route station. The brightest mark on any screen is the pen underline under the one next step. Red is for the margin and for barem-style marks (the finished-chapter tick, margin notes), never for decoration.\n\nDensity is calm and exam-like: wide rows, generous 40 and 60 px section gaps, numbers in mono so they read like a constants sheet. Visuals are numbered figures with captions (\"Fig. 1\"), the way they would appear in a textbook.",
+    "keyCharacteristics": [
+      "One 20 px grid on the page, registered to the text column's left edge.",
+      "Red margin rule two squares (40 px) left of the text.",
+      "Square corners everywhere except the round route stations.",
+      "Flat: depth is drawn with lines, never with shadows.",
+      "Four chapter pens used as ink; states change by weight, outline and dimming, not by new colours.",
+      "Archivo expanded for display, Atkinson Hyperlegible Next for reading, Atkinson Hyperlegible Mono for numbers, KaTeX_Math italic for physics symbols."
+    ],
+    "rules": [
+      {
+        "name": "The One Bright Mark Rule",
+        "body": "Only the next step gets the brightest ink: a 3 px paper-ink underline. Nothing else on the screen is underlined that heavily or filled that bright.",
+        "section": "colors"
+      },
+      {
+        "name": "The Pen Not Highlighter Rule",
+        "body": "Chapter colours are line and letter colour. They may fill a 14 px progress box, but never a panel, a background wash or a glow.",
+        "section": "colors"
+      },
+      {
+        "name": "The Margin Is Red Rule",
+        "body": "Red belongs to the margin: the rule line, ticks set in the margin, note markers. It is never an accent for headings or buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Set Type Rule",
+        "body": "Everything is set type. No handwriting or script faces, ever, however notebook-like the page is.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Numbers Rule",
+        "body": "Counts, constants and figure numbers are mono with tabular figures; physics symbols are KaTeX_Math italic, exactly as in the formulas.",
+        "section": "typography"
+      },
+      {
+        "name": "The Drawn Not Lifted Rule",
+        "body": "A box-shadow is allowed only as an inset 1–2 px line that draws a border or an outline state. Nothing casts a shadow or lifts on hover.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** put every block on the 20px grid and space in squares (20 / 40 / 60px).",
+      "**Do** keep the red margin rule two squares (40px) left of the text column, and set margin marks (ticks, notes) in Margin Red against it.",
+      "**Do** give the one next step the 3px Paper Ink pen underline, and nothing else that weight.",
+      "**Do** show progress and navigation state by ink weight, outline and dimming (Paper Ink → Faded Ink → Pencil Grey), reusing the chapter pen of the scope.",
+      "**Do** number every figure (\"Fig. n\" in mono) and attach its caption inside the plate's outline.",
+      "**Do** set counts and constants in Atkinson Hyperlegible Mono with tabular figures, and physics symbols in KaTeX_Math italic."
+    ],
+    "donts": [
+      "**Don't** use rounded rectangles or pills; the only circles are the route stations.",
+      "**Don't** cast shadows, glows or blurs; an inset 1–2px line is the only allowed box-shadow.",
+      "**Don't** fill panels or wash backgrounds with chapter colours; pens are ink.",
+      "**Don't** introduce colours for progress or navigation states; Correct Green and Margin Red are reserved for answer feedback.",
+      "**Don't** use handwriting or script faces for the notebook feel.",
+      "**Don't** wrap home-page content in cards; rule rows with lines instead."
+    ]
+  }
+}
