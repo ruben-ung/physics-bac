@@ -72,7 +72,7 @@ const steps = c => [
 
 function ring(p, label = '') {
   const C = 2 * Math.PI * 19;
-  return `<svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" class="ring-bg"/><circle cx="24" cy="24" r="19" class="ring-fg" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-to="${(C * (1 - p)).toFixed(1)}"/><text x="24" y="28" text-anchor="middle">${label}</text></svg>`;
+  return `<svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" class="ring-bg"/><circle cx="24" cy="24" r="19" class="ring-fg" transform="rotate(-90 24 24)" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-to="${(C * (1 - p)).toFixed(1)}"/><text x="24" y="28" text-anchor="middle">${label}</text></svg>`;
 }
 
 // După fiecare randare: intrarea paginii, elementele în cascadă, inelele și numerele care cresc.
@@ -320,7 +320,7 @@ function runQuiz(box, t, { inline = false, onDone } = {}) {
       <div class="q-top"><span>${idx + 1} / ${qs.length}</span>${t.mixed ? `<span class="q-src ch-${c.accent}"><span class="tag">${c.tag}</span>${q.src || c.short}</span>` : ''}<span>Scor ${score}</span></div>
       <div class="q-bar"><i style="--v:${idx / qs.length}"></i></div>
       <h2 class="q">${q.q}</h2>
-      <div class="opts in" data-stagger>${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span>${o}</button>`).join('')}</div>
+      <div class="opts in" data-stagger>${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span><span class="ot">${o}</span></button>`).join('')}</div>
       <div class="why" hidden></div></div>`;
     box.querySelectorAll('[data-stagger]').forEach(g => [...g.children].forEach((el, i) => el.style.setProperty('--i', i)));
     math(box);

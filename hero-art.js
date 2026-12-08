@@ -10,6 +10,11 @@ function ottoPath(x, y) {
   const pts = [...ad(p1, V1, V1, V2), [V2, p3], ...ad(p3, V2, V2, V1), [V1, p4]];
   return pts.map(([V, p], i) => `${i ? 'L' : 'M'}${x(V).toFixed(1)},${y(p).toFixed(1)}`).join('') + 'Z';
 }
+// Stările 1–4 ale aceluiași ciclu (pentru proiecțiile punctate pe axe)
+function ottoStates() {
+  const g = 1.4, r = 3, V1 = 3, V2 = V1 / r, p1 = 0.2, p2 = p1 * r ** g, p3 = 1.3, p4 = p3 / r ** g;
+  return [[V1, p1], [V2, p2], [V2, p3], [V1, p4]];
+}
 
 export function mount(root) {
   if (!root) return;
@@ -21,6 +26,7 @@ export function mount(root) {
     <defs>
       <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       <radialGradient id="bobg" cx="35%" cy="35%" r="70%"><stop offset="0" stop-color="#cfe0ff"/><stop offset="1" stop-color="#6fa8ff"/></radialGradient>
+      <marker id="ax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1L10 5L0 9" fill="none" stroke="rgba(236,232,225,0.35)" stroke-width="1.5"/></marker>
       <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="rgba(236,232,225,0.07)"/></pattern>
     </defs>
     <rect width="${W}" height="${H}" fill="url(#dots)"/>
@@ -36,8 +42,11 @@ export function mount(root) {
 
     <g class="layer l-b" data-depth="10">
       <text class="lbl" x="70" y="372"><tspan class="lt b">B</tspan> termodinamică</text>
-      <path class="axis" d="M70 400 V590 H310"/>
-      <text class="ax" x="74" y="414">p</text><text class="ax" x="300" y="608">V</text>
+      ${ottoStates().map(([V, p]) => `<path class="guide" d="M${px(V).toFixed(1)} ${py(p).toFixed(1)} V590 M${px(V).toFixed(1)} ${py(p).toFixed(1)} H70"/>`).join('')}
+      <path class="axis" d="M70 590 V398 M70 590 H318" marker-end="url(#ax)"/>
+      <path class="axis" d="M70 590 V398" marker-end="url(#ax)"/>
+      <text class="ax" x="80" y="406">p</text><text class="ax" x="310" y="610">V</text>
+      ${ottoStates().map(([V, p], i) => `<circle class="vtx" cx="${px(V).toFixed(1)}" cy="${py(p).toFixed(1)}" r="3"/><text class="vn" x="${(px(V) + (i === 1 || i === 2 ? -14 : 8)).toFixed(1)}" y="${(py(p) + (i === 0 ? 14 : i === 2 ? -6 : 4)).toFixed(1)}">${i + 1}</text>`).join('')}
       <path class="cyc-fill" d="${ottoPath(px, py)}"/>
       <path class="cyc" d="${ottoPath(px, py)}"/>
       <circle class="runner b" r="6" filter="url(#glow)"/>
@@ -65,8 +74,9 @@ export function mount(root) {
     const t = (now - t0) / 1000;
     const th = 0.5 * Math.sin(t * 1.6);                     // pendul: perioadă ≈ 3,9 s
     pend.setAttribute('transform', `rotate(${(th * 180 / Math.PI).toFixed(2)} 300 60)`);
-    // urma: pozițiile de acum 40, 80, 120 ms, calculate din aceeași lege (nu depind de rata de cadre)
-    [...ghosts.children].forEach((g, i) => { const a = 0.5 * Math.sin((t - (i + 1) * 0.04) * 1.6); g.setAttribute('cx', (300 + 230 * Math.sin(a)).toFixed(1)); g.setAttribute('cy', (60 + 230 * Math.cos(a)).toFixed(1)); g.style.opacity = 0.16 - i * 0.045; });
+    // urma: pozițiile de acum 40, 80, 120 ms, calculate din aceeași lege (nu depind de rata de cadre).
+    // rotate() pozitiv în SVG duce bila spre stânga, de aici semnul minus la x.
+    [...ghosts.children].forEach((g, i) => { const a = 0.5 * Math.sin((t - (i + 1) * 0.04) * 1.6); g.setAttribute('cx', (300 - 230 * Math.sin(a)).toFixed(1)); g.setAttribute('cy', (60 + 230 * Math.cos(a)).toFixed(1)); g.style.opacity = 0.16 - i * 0.045; });
     const p = cyc.getPointAtLength((t * 0.11 % 1) * L);       // punctul parcurge ciclul; sensul de parcurgere dă semnul lucrului
     runner.setAttribute('cx', p.x.toFixed(1)); runner.setAttribute('cy', p.y.toFixed(1));
     flow.style.strokeDashoffset = (-t * 38).toFixed(1);
