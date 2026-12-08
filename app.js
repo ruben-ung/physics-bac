@@ -100,8 +100,8 @@ function block(b) {
     case 'note': return `<aside class="note"><span>Atenție</span><p>${b.html}</p></aside>`;
     case 'list': return `<ul class="list">${b.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
     case 'f': return `<div class="formulas" data-stagger>${b.items.map(([n, f]) => `<div class="formula"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>`;
-    case 'table': return `<div class="tablewrap"><table><thead><tr>${b.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
-      b.rows.map(r => `<tr>${r.map((c, i) => `<td>${i === 0 || b.plain ? c : tex(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    case 'table': return `${b.title ? `<p class="t-title">${b.title}</p>` : ''}<div class="tablewrap${b.key ? ' key' : ''}"><table><thead><tr>${b.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
+      b.rows.map(r => `<tr>${r.map((c, i) => `<td>${i === 0 || b.plain ? c : tex((b.key ? '\\displaystyle ' : '') + c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   return '';
 }
@@ -447,20 +447,23 @@ const seg = (name, opts, value) => `<div class="seg" role="radiogroup" aria-labe
 /* ================= FIȘE DE FORMULE (una pe capitol) ================= */
 function formulas(c) {
   const groups = c.lessons.map(l => ({ l, items: l.blocks.filter(b => b.t === 'f').flatMap(b => b.items) })).filter(g => g.items.length);
+  // Tabelele-cheie (ex. Q, L, ΔU pe transformări) stau primele pe fișă
+  const keyTables = c.lessons.flatMap(l => l.blocks.filter(b => b.t === 'table' && b.key).map(b => ({ l, b })));
   app.innerHTML = `
   <section class="ch-head ch-${c.accent} slim"><div class="wrap">
     <p class="eyebrow">Fișe de formule</p><h1>Formulele: ${c.short.toLowerCase()}</h1>
     <nav class="tabs" aria-label="Capitol">${CHAPTERS.map(x => `<a class="ch-${x.accent}" href="#/formule/${x.id}"${x === c ? ' aria-current="page"' : ''}><span class="tag">${x.tag}</span>${x.short}</a>`).join('')}</nav>
     <label class="search"><span class="sr">Caută o formulă</span><input id="q" type="search" placeholder="Caută în ${c.short.toLowerCase()}…" autocomplete="off"></label>
   </div></section>
-  <div class="wrap sheet ch-${c.accent}">${groups.map(g => `
+  <div class="wrap sheet ch-${c.accent}">${keyTables.map(({ l, b }) => `<section class="fgroup key-table" data-s="${esc((b.title + ' ' + b.rows.map(r => r[0]).join(' ')).toLowerCase())}">${block(b)}<p class="small"><a href="#/${c.id}/${l.id}">Din lecția „${l.title}” →</a></p></section>`).join('')}${groups.map(g => `
     <section class="fgroup"><h2><a href="#/${c.id}/${g.l.id}">${g.l.title} <small>→ lecția</small></a></h2>
       <div class="formulas" data-stagger>${g.items.map(([n, f]) => `<div class="formula" data-s="${esc(n.toLowerCase())}"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>
     </section>`).join('')}<p class="empty" hidden>Nicio formulă găsită în acest capitol.</p></div>`;
   const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
   app.querySelector('#q').addEventListener('input', e => {
     const q = norm(e.target.value.trim().toLowerCase()); let any = false;
-    app.querySelectorAll('.fgroup').forEach(g => {
+    app.querySelectorAll('.key-table').forEach(k => { const m = !q || norm(k.dataset.s).includes(q); k.hidden = !m; any ||= m; });
+    app.querySelectorAll('.fgroup:not(.key-table)').forEach(g => {
       let n = 0; g.querySelectorAll('.formula').forEach(f => { const m = norm(f.dataset.s + ' ' + g.textContent.toLowerCase()).includes(q); f.hidden = !m; n += m; });
       g.hidden = !n; any ||= n > 0;
     });

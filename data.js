@@ -302,11 +302,11 @@ export const CHAPTERS = [
             'Pe un ciclu, L e aria din interior. Sens orar: L > 0, trigonometric: L < 0.',
             'Pe un ciclu ΔU = 0.',
           ]},
-          { t: 'table', head: ['Transformare', 'L', 'Q', 'ΔU'], rows: [
-            ['Izobară', r`\nu R\Delta T`, r`\nu C_p\Delta T`, r`\nu C_V\Delta T`],
-            ['Izocoră', r`0`, r`\nu C_V\Delta T`, r`\nu C_V\Delta T`],
-            ['Izotermă', r`\nu RT\ln\frac{V_2}{V_1}`, r`= L`, r`0`],
-            ['Adiabatică', r`-\nu C_V\Delta T`, r`0`, r`\nu C_V\Delta T`],
+          { t: 'table', key: true, title: 'Transformările gazului ideal (ν = const.)', head: ['Transformare', 'Legea', 'L', 'Q', 'ΔU'], rows: [
+            ['Izobară (p = const.)', r`\frac{V}{T} = \text{const.}`, r`p\,\Delta V = \nu R\Delta T`, r`\nu C_p\Delta T`, r`\nu C_V\Delta T`],
+            ['Izocoră (V = const.)', r`\frac{p}{T} = \text{const.}`, r`0`, r`\nu C_V\Delta T`, r`\nu C_V\Delta T`],
+            ['Izotermă (T = const.)', r`pV = \text{const.}`, r`\nu RT\ln\frac{V_2}{V_1} = \nu RT\ln\frac{p_1}{p_2}`, r`Q = L`, r`0`],
+            ['Adiabatică (Q = 0)', r`pV^{\gamma} = \text{const.}`, r`-\nu C_V\Delta T = \frac{p_1V_1 - p_2V_2}{\gamma - 1}`, r`0`, r`\nu C_V\Delta T`],
           ]},
           { t: 'f', items: [
             ['Lucrul adiabatic', r`L = \frac{p_1V_1 - p_2V_2}{\gamma - 1}`],

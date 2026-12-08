@@ -689,3 +689,15 @@ section.route { padding: clamp(64px, 9vw, 120px) var(--gutter) 0; }
 .toc-f li.seen::before { background: var(--accent); }
 .toc-f li.now { color: var(--ink); }
 .toc-f li.now::before { transform: scale(1.6); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+/* tabelul transformărilor */
+.t-title { margin: 28px 0 -8px; font: 500 15px var(--sans); color: var(--ink); }
+.tablewrap.key { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); background: linear-gradient(180deg, var(--accent-soft), transparent 70%); }
+.tablewrap.key table { min-width: 720px; }
+.tablewrap.key td { padding: 15px 16px; vertical-align: middle; }
+.tablewrap.key tbody tr { transition: background-color 0.2s; }
+.tablewrap.key tbody tr:hover { background: rgba(236, 232, 225, 0.03); }
+.key-table { margin-bottom: 44px; }
+.key-table .small { margin: 10px 0 0; font-size: 14px; }
+.key-table .small a { color: var(--muted); text-underline-offset: 4px; }
+.key-table .small a:hover { color: var(--accent); }
