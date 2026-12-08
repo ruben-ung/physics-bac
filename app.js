@@ -107,8 +107,7 @@ function home() {
       </div>
       <div class="hero-stage" aria-hidden="true">
         <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
-        <canvas id="scene"></canvas>
-        <div class="readout"><span>T</span><b id="ro-t">300</b><small>K</small><span>p</span><b id="ro-p">1,00</b><small>·10⁵ Pa</small></div>
+        <div id="art" class="hero-art"></div>
       </div>
     </div>
   </section>
@@ -155,7 +154,7 @@ function home() {
     <div class="const-grid" data-stagger>${CONSTANTS.map(([s, v, n]) => `<div><span class="sym">${s}</span><b>${v}</b><small>${n}</small></div>`).join('')}</div>
   </section>`;
   app.querySelector('[data-scroll]').addEventListener('click', e => { e.preventDefault(); document.getElementById('traseu').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); });
-  import('./hero3d.js').then(m => cleanup.push(m.mount(document.getElementById('scene')))).catch(() => {});
+  import('./hero-art.js').then(m => cleanup.push(m.mount(document.getElementById('art'))));
 }
 
 /* ================= CAPITOL: privire de ansamblu ================= */

@@ -607,3 +607,31 @@ section.route { padding: clamp(64px, 9vw, 120px) var(--gutter) 0; }
   .pager .btn { width: 100%; }
 }
 @media (max-width: 960px) { .stepper ol { flex: 1; } }
+
+/* ---------- ilustrația din hero (SVG) ---------- */
+.hero-art { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; }
+.art { width: 100%; height: 100%; }
+.art .lbl { font: 500 13px var(--mono); fill: var(--muted); }
+.art .lt { font-weight: 600; }
+.art .lt.a { fill: var(--mech); } .art .lt.b { fill: var(--heat); } .art .lt.c { fill: var(--volt); }
+.art .ceil { stroke: var(--line-2); stroke-width: 2; stroke-linecap: round; }
+.art .arc { fill: none; stroke: var(--mech); stroke-width: 1.2; stroke-dasharray: 3 7; opacity: 0.55; }
+.art .string { stroke: rgba(236, 232, 225, 0.55); stroke-width: 1.5; }
+.art .pivot { fill: var(--ink); }
+.art .ghost { fill: var(--mech); }
+.art .axis { fill: none; stroke: var(--line-2); stroke-width: 1.5; }
+.art .ax { font: italic 400 16px var(--serif); fill: var(--ink-2); }
+.art .cyc { fill: none; stroke: var(--heat); stroke-width: 2.5; stroke-linejoin: round; }
+.art .cyc-fill { fill: var(--heat); opacity: 0.1; }
+.art .runner { fill: #ffe2bf; }
+.art .wire { fill: none; stroke: var(--line-2); stroke-width: 2.5; stroke-linejoin: round; }
+.art .flow { fill: none; stroke: var(--volt); stroke-width: 2.5; stroke-dasharray: 2 14; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(90, 209, 200, 0.7)); }
+.art .bat-bg { fill: var(--bg); }
+.art .plate { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+.art .plate.thick { stroke-width: 5; }
+.art .res { --g: 0.6; fill: color-mix(in srgb, var(--heat) calc(var(--g) * 60%), var(--surface-2)); stroke: var(--ink-2); stroke-width: 1.5; }
+.art .meter { fill: var(--surface-2); stroke: var(--ink-2); stroke-width: 1.5; }
+.art .mt { font: 500 12px var(--mono); fill: var(--ink); text-anchor: middle; }
+.art .layer { animation: rise 0.9s var(--ease) both; }
+.art .l-b { animation-delay: 0.15s; } .art .l-c { animation-delay: 0.3s; }
+.hero-stage { aspect-ratio: 15 / 16; }
