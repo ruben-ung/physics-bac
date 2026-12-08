@@ -113,22 +113,20 @@ function home() {
   const totalL = CHAPTERS.reduce((n, c) => n + c.lessons.length, 0), doneL = CHAPTERS.reduce((n, c) => n + chDone(c), 0);
   const variants = new Set(BAC.map(m => m.pdf)).size;
   app.innerHTML = `
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <p class="eyebrow">Bacalaureat · Fizică</p>
-        <h1>Fizica de bac, <em>pe înțeles.</em></h1>
-        <p class="lede"><b data-count="${totalL}">0</b> lecții scurte, <b data-count="${OWNQ.length + BACQ.length}">0</b> de întrebări și <b data-count="${variants}">0</b> de variante de bac, puse pe un traseu clar. Patru capitole, de la mecanică la optică, apoi subiecte reale și un test final.</p>
-        <div class="actions">
-          ${nx ? `<a class="btn primary" href="#/${nx.c.id}/${nx.l.id}">${doneL ? 'Continuă' : 'Începe'}: ${nx.l.title} ${arrow}</a>` : `<a class="btn primary" href="#/teste/mix">Fă testul final ${arrow}</a>`}
-          <a class="btn ghost" href="#/" data-scroll="traseu">Vezi traseul</a>
-        </div>
-        ${doneL ? `<p class="hero-progress"><span class="bar"><i style="--v:${doneL / totalL}"></i></span>${doneL} din ${totalL} lecții parcurse</p>` : ''}
+  <section class="poster">
+    <div class="pz-engine" id="pz-engine" aria-hidden="true"></div>
+    <div class="wrap pz-in">
+      <p class="pz-strip"><span>Bacalaureat · Fizică</span><span>${variants} de variante oficiale, cu subiect și barem</span></p>
+      <nav class="pz-index" aria-label="Capitole">
+        ${CHAPTERS.map(c => `<a class="ch-${c.accent}" href="#/${c.id}"><b>${c.tag}</b> ${c.short}</a>`).join('')}
+        <a href="#/bac">Modele bac</a><a href="#/teste">Teste</a>
+      </nav>
+      <div class="pz-caps">
+        <p>Fizica de bac,<br>pe înțeles.</p>
+        <p><span data-count="${totalL}">0</span> lecții · <span data-count="${OWNQ.length + BACQ.length}">0</span> de întrebări<br>${doneL ? `${doneL} din ${totalL} parcurse` : 'un traseu clar, pas cu pas'}</p>
+        ${nx ? `<a href="#/${nx.c.id}/${nx.l.id}">${doneL ? 'Continuă' : 'Începe'}:<br>${nx.l.title}&nbsp;${arrow}</a>` : `<a href="#/teste/mix">Fă testul<br>final&nbsp;${arrow}</a>`}
       </div>
-      <div class="hero-stage" aria-hidden="true">
-        <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
-        <div id="art" class="hero-art"></div>
-      </div>
+      <h1 class="pz-word" aria-label="Fizică bac"><svg viewBox="0 0 1000 150" aria-hidden="true"><text x="0" y="128" textLength="1000" lengthAdjust="spacing">FIZICĂ BAC</text></svg></h1>
     </div>
   </section>
 
@@ -179,8 +177,7 @@ function home() {
     path.style.setProperty('--fill', clamp01((mark - r.top) / r.height).toFixed(4));
     path.querySelectorAll('.node').forEach(n => n.classList.toggle('reached', n.getBoundingClientRect().top + 22 < mark));
   });
-  app.querySelector('[data-scroll]').addEventListener('click', e => { e.preventDefault(); document.getElementById('traseu').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); });
-  import('./hero-art.js').then(m => cleanup.push(m.mount(document.getElementById('art'))));
+  import('./engine.js').then(m => cleanup.push(m.mount(document.getElementById('pz-engine'), { bare: true })));
 }
 
 /* ================= CAPITOL: privire de ansamblu ================= */

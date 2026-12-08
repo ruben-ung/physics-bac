@@ -775,3 +775,32 @@ section.route { padding: clamp(64px, 9vw, 120px) var(--gutter) 0; }
   .eng-stage { aspect-ratio: auto; min-height: 560px; }
 }
 .eng-side .seg button { white-space: nowrap; }
+
+/* pagina de start: afiș — fir subțire sus, index întins pe toată lățimea, obiect atârnat, titlu uriaș jos */
+.poster { position: relative; overflow: hidden; min-height: calc(100svh - 64px); display: flex;
+  background: radial-gradient(40% 50% at 50% 44%, rgba(242, 166, 90, 0.10), transparent 70%), linear-gradient(180deg, var(--bg), #13100e); }
+.pz-engine { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.pz-engine .eng-stage { position: absolute; inset: 0; aspect-ratio: auto; min-height: 0; background: none; }
+.pz-in { position: relative; flex: 1; display: flex; flex-direction: column; padding-top: 14px; padding-bottom: clamp(10px, 2vw, 22px); }
+.pz-strip, .pz-index, .pz-caps { position: relative; z-index: 3; font: 400 12px/1.6 var(--mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-2); animation: enter 0.9s var(--ease) both; }
+.pz-strip { display: flex; justify-content: space-between; gap: 16px; margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line-2); }
+.pz-index { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 20px; padding-top: 14px; animation-delay: 0.08s; }
+.pz-index a { color: var(--ink-2); text-decoration: none; transition: color 0.2s; }
+.pz-index a:hover { color: var(--ink); }
+.pz-index b { color: var(--accent); font-weight: 400; }
+.pz-caps { margin-top: auto; display: grid; grid-template-columns: 1fr auto auto; gap: 20px 64px; align-items: end; animation-delay: 0.3s; }
+.pz-caps p { margin: 0; }
+.pz-caps a { justify-self: end; text-align: right; color: var(--ink); text-decoration: none; padding-bottom: 3px; border-bottom: 1px solid var(--heat); transition: color 0.2s, border-color 0.2s; }
+.pz-caps a:hover { color: var(--heat); }
+.pz-caps a svg { width: 12px; height: 12px; vertical-align: -1px; }
+.pz-word { position: relative; z-index: 1; margin: 8px 0 0; line-height: 0; }
+.pz-word svg { display: block; width: 100%; height: auto; overflow: visible; animation: pz-up 1.2s var(--ease) 0.15s both; }
+.pz-word text { font: 400 150px var(--sans); fill: #f1e6cc; }
+@keyframes pz-up { from { opacity: 0; transform: translateY(35%); } }
+@media (max-width: 720px) {
+  .poster { min-height: calc(100svh - 140px); }   /* încape și titlul deasupra barei de jos */
+  .pz-strip span:last-child { display: none; }
+  .pz-index { justify-content: flex-start; }
+  .pz-caps { grid-template-columns: 1fr 1fr; }
+  .pz-caps > :nth-child(2) { display: none; }
+}
