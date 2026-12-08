@@ -3,22 +3,8 @@ import { BAC } from './bac.js';
 
 const app = document.getElementById('app');
 const byId = Object.fromEntries(CHAPTERS.map(c => [c.id, c]));
-const MIX_SIZE = 20;
-const sessionRank = s => (s === 'Model' ? 0 : parseInt(s.replace(/\D/g, ''), 10) || 99);
-const bacName = m => `Bac ${m.year}, ${m.session.toLowerCase()}${m.profile === 'tehnologic' ? ' (tehnologic)' : ''} · ${byId[m.ch].short}`;
-// Testele: câte unul pe capitol, unul amestecat (din tot, inclusiv modelele de bac) și câte unul pe fiecare model de bac.
-function testById(id) {
-  if (byId[id]) return { ...byId[id], quiz: byId[id].quiz.map(q => ({ ...q, ch: id })) };
-  if (id === 'mix') {
-    const all = [...CHAPTERS.flatMap(c => c.quiz.map(q => ({ ...q, ch: c.id }))), ...BAC.flatMap(m => m.quiz.map(q => bacItem(m, q)))];
-    return { id, short: 'Toate capitolele', accent: 'heat', mixed: true, quiz: shuffle(all).slice(0, MIX_SIZE) };
-  }
-  const m = BAC[+id.replace(/^bac-/, '')];
-  if (id.startsWith('bac-') && m) return { id, short: bacName(m), accent: byId[m.ch].accent, back: '#/bac', quiz: m.quiz.map(q => ({ ...bacItem(m, q), src: undefined })) };
-}
-// Textul din PDF-uri e simplu (fără HTML), deci se escapează; lecțiile proprii conțin HTML intenționat.
-const bacItem = (m, q) => ({ ...q, q: esc(q.q), o: q.o.map(esc), ch: m.ch, src: bacName(m) });
-function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const MIX_SIZE = 20, QUICK_SIZE = 10;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let cleanup = [];
 
 // Progres salvat local; poate lipsi (mod privat), deci totul e în try/catch.
@@ -28,13 +14,64 @@ const store = {
 };
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const tex = s => `\\(${s}\\)`;
+const arrow = '<svg aria-hidden="true"><use href="#i-arrow"/></svg>';
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 function math(el) {
-  const run = () => window.renderMathInElement?.(el, {
-    delimiters: [{ left: '\\(', right: '\\)', display: false }],
-    throwOnError: false,
-  });
+  const run = () => window.renderMathInElement?.(el, { delimiters: [{ left: '\\(', right: '\\)', display: false }], throwOnError: false });
   window.renderMathInElement ? run() : window.addEventListener('load', run, { once: true });
+}
+
+/* ---------- întrebări: toate, cu id stabil (pentru „Greșelile mele”) ---------- */
+const sessionRank = s => (s === 'Model' ? 0 : parseInt(s.replace(/\D/g, ''), 10) || 99);
+const bacName = m => `Bac ${m.year}, ${m.session.toLowerCase()}${m.profile === 'tehnologic' ? ' (tehnologic)' : ''} · ${byId[m.ch].short}`;
+const OWNQ = CHAPTERS.flatMap(c => c.quiz.map((q, i) => ({ ...q, id: `${c.id}:${i}`, ch: c.id })));
+// Textul din PDF-uri e simplu (fără HTML), deci se escapează; întrebările proprii conțin HTML/TeX intenționat.
+const BACQ = BAC.flatMap((m, mi) => m.quiz.map(q => ({ ...q, q: esc(q.q), o: q.o.map(esc), id: `bac:${mi}:${q.n}`, ch: m.ch, src: bacName(m), bac: mi })));
+const QBYID = Object.fromEntries([...OWNQ, ...BACQ].map(q => [q.id, q]));
+
+function testById(id) {
+  if (byId[id]) return { id, title: `Test: ${byId[id].short}`, accent: byId[id].accent, back: `#/${id}`, quiz: OWNQ.filter(q => q.ch === id) };
+  if (id === 'mix') return { id, title: 'Test amestecat', accent: 'heat', mixed: true, quiz: shuffle([...OWNQ, ...BACQ]).slice(0, MIX_SIZE) };
+  if (id === 'rapid') return { id, title: 'Quiz rapid', accent: 'volt', mixed: true, quiz: shuffle(OWNQ).slice(0, QUICK_SIZE) };
+  if (id === 'gresite') return { id, title: 'Greșelile mele', accent: 'heat', mixed: true, quiz: Object.keys(store.get('wrong', {})).map(k => QBYID[k]).filter(Boolean) };
+  let m = id.match(/^l-(\w+)-(.+)$/);
+  if (m && byId[m[1]]) { const c = byId[m[1]], l = c.lessons.find(x => x.id === m[2]); if (l) return { id, title: l.title, accent: c.accent, back: `#/${c.id}/${l.id}`, quiz: OWNQ.filter(q => q.ch === c.id && q.l === l.id) }; }
+  m = id.match(/^bac-(\d+)$/);
+  if (m && BAC[+m[1]]) { const b = BAC[+m[1]]; return { id, title: bacName(b), accent: byId[b.ch].accent, back: '#/bac', quiz: BACQ.filter(q => q.bac === +m[1]) }; }
+}
+
+/* ---------- progres și traseu ---------- */
+const readMap = () => store.get('read', {});
+const isRead = (c, l) => !!readMap()[`${c.id}/${l.id}`];
+const markRead = (c, l) => { const r = readMap(); r[`${c.id}/${l.id}`] = true; store.set('read', r); };
+const chDone = c => c.lessons.filter(l => isRead(c, l)).length;
+const nextLesson = () => { for (const c of CHAPTERS) for (const l of c.lessons) if (!isRead(c, l)) return { c, l }; return null; };
+const steps = c => [
+  ...c.lessons.map((l, i) => ({ id: l.id, n: String(i + 1), title: l.title, href: `#/${c.id}/${l.id}`, done: isRead(c, l) })),
+  { id: 'laborator', n: '◎', title: 'Laborator', href: `#/${c.id}/laborator` },
+  { id: 'probleme', n: '✎', title: 'Probleme rezolvate', href: `#/${c.id}/probleme` },
+  { id: 'test', n: '✓', title: 'Testul capitolului', href: `#/teste/${c.id}`, done: store.get('best', {})[c.id] != null },
+];
+
+function ring(p, label = '') {
+  const C = 2 * Math.PI * 19;
+  return `<svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" class="ring-bg"/><circle cx="24" cy="24" r="19" class="ring-fg" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" data-to="${(C * (1 - p)).toFixed(1)}"/><text x="24" y="28" text-anchor="middle">${label}</text></svg>`;
+}
+
+// După fiecare randare: intrarea paginii, elementele în cascadă, inelele și numerele care cresc.
+function enter() {
+  app.classList.remove('view-in'); void app.offsetWidth; app.classList.add('view-in');
+  app.querySelectorAll('[data-stagger]').forEach(g => [...g.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 12))));
+  requestAnimationFrame(() => requestAnimationFrame(() => app.querySelectorAll('.ring-fg').forEach(r => r.setAttribute('stroke-dashoffset', r.dataset.to))));
+  app.querySelectorAll('[data-count]').forEach(el => {
+    const to = +el.dataset.count; if (reduce) { el.textContent = to; return; }
+    const t0 = performance.now(), dur = 900;
+    const step = now => { const k = Math.min(1, (now - t0) / dur); el.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+  math(app);
 }
 
 /* ---------- blocuri de lecție ---------- */
@@ -43,172 +80,259 @@ function block(b) {
     case 'p': return `<p>${b.html}</p>`;
     case 'note': return `<aside class="note"><span>Atenție</span><p>${b.html}</p></aside>`;
     case 'list': return `<ul class="list">${b.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
-    case 'f': return `<div class="formulas">${b.items.map(([n, f]) =>
-      `<div class="formula"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>`;
+    case 'f': return `<div class="formulas" data-stagger>${b.items.map(([n, f]) => `<div class="formula"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>`;
     case 'table': return `<div class="tablewrap"><table><thead><tr>${b.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
       b.rows.map(r => `<tr>${r.map((c, i) => `<td>${i === 0 || b.plain ? c : tex(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
   return '';
 }
 
-/* ---------- pagini ---------- */
+/* ================= ACASĂ ================= */
 function home() {
-  const best = store.get('best', {});
+  const best = store.get('best', {}), wrong = Object.keys(store.get('wrong', {})).length, nx = nextLesson();
+  const totalL = CHAPTERS.reduce((n, c) => n + c.lessons.length, 0), doneL = CHAPTERS.reduce((n, c) => n + chDone(c), 0);
+  const variants = new Set(BAC.map(m => m.pdf)).size;
   app.innerHTML = `
-  <section class="hero" data-enter>
+  <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="eyebrow">Bacalaureat · Fizică</p>
         <h1>Fizica de bac, <em>pe înțeles.</em></h1>
-        <p class="lede">${CHAPTERS.reduce((n, c) => n + c.lessons.length, 0)} lecții, trei laboratoare interactive, ${CHAPTERS.reduce((n, c) => n + c.quiz.length, 0)} de întrebări cu explicații și ${BAC.length / 3 | 0} variante de bac din anii trecuți. Merge și fără internet.</p>
+        <p class="lede"><b data-count="${totalL}">0</b> lecții scurte, <b data-count="${OWNQ.length + BACQ.length}">0</b> de întrebări și <b data-count="${variants}">0</b> de variante de bac, puse pe un traseu clar. Începi cu mecanica, termini cu un test ca la examen.</p>
         <div class="actions">
-          <a class="btn primary" href="#/mecanica">Începe cu mecanica <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-          <a class="btn ghost" href="#/formule">Vezi toate formulele</a>
+          ${nx ? `<a class="btn primary" href="#/${nx.c.id}/${nx.l.id}">${doneL ? 'Continuă' : 'Începe'}: ${nx.l.title} ${arrow}</a>` : `<a class="btn primary" href="#/teste/mix">Fă testul final ${arrow}</a>`}
+          <a class="btn ghost" href="#/" data-scroll="traseu">Vezi traseul</a>
         </div>
+        ${doneL ? `<p class="hero-progress"><span class="bar"><i style="--v:${doneL / totalL}"></i></span>${doneL} din ${totalL} lecții parcurse</p>` : ''}
       </div>
       <div class="hero-stage" aria-hidden="true">
+        <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
         <canvas id="scene"></canvas>
         <div class="readout"><span>T</span><b id="ro-t">300</b><small>K</small><span>p</span><b id="ro-p">1,00</b><small>·10⁵ Pa</small></div>
       </div>
     </div>
   </section>
-  <section class="chapters wrap" aria-labelledby="cap-h">
-    <h2 id="cap-h">Capitolele</h2>
-    <div class="cards">
-      ${CHAPTERS.map(c => `
-      <a class="card ch-${c.accent}" href="#/${c.id}">
-        <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${c.lessons.length} lecții · ${c.problems.length} probleme</span></div>
-        <h3>${c.title}</h3>
-        <p>${c.blurb}</p>
-        <ol class="mini">${c.lessons.map(l => `<li>${l.title}</li>`).join('')}</ol>
-        <div class="card-foot"><span>${best[c.id] != null ? `Cel mai bun test: <b>${best[c.id]}/${c.quiz.length}</b>` : 'Test încă nerezolvat'}</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></div>
-      </a>`).join('')}
+
+  <section class="route wrap" id="traseu" aria-labelledby="tr-h">
+    <p class="eyebrow">Traseul tău</p>
+    <h2 id="tr-h">Cinci opriri până la examen</h2>
+    <p class="lede">Fiecare capitol are lecții de câteva minute, un mini-quiz după fiecare lecție, un laborator interactiv și un test. La final exersezi pe subiecte reale.</p>
+    <ol class="path" data-stagger>
+      ${CHAPTERS.map(c => {
+        const d = chDone(c), n = c.lessons.length, next = c.lessons.find(l => !isRead(c, l));
+        return `<li class="node ch-${c.accent}${d === n ? ' done' : ''}">
+          <span class="dot">${c.tag}</span>
+          <a class="path-card" href="#/${c.id}">
+            <div class="pc-main">
+              <h3>${c.title}</h3>
+              <p>${c.blurb}</p>
+              <div class="pips" aria-label="${d} din ${n} lecții">${c.lessons.map(l => `<i class="${isRead(c, l) ? 'on' : ''}" title="${l.title}"></i>`).join('')}</div>
+            </div>
+            <div class="pc-side">
+              ${ring(d / n, `${Math.round(d / n * 100)}%`)}
+              <span class="pc-cta">${d === n ? (best[c.id] != null ? `Test: ${best[c.id]}/${OWNQ.filter(q => q.ch === c.id).length}` : 'Fă testul') : d ? `Continuă: ${next.title}` : 'Începe'} ${arrow}</span>
+            </div>
+          </a>
+        </li>`;
+      }).join('')}
+      <li class="node ch-volt"><span class="dot">✎</span>
+        <a class="path-card" href="#/bac"><div class="pc-main"><h3>Modele de bac</h3><p>${variants} de variante oficiale, 2020–2026, cu subiect și barem. Lucrezi pe hârtie sau ca quiz.</p></div><div class="pc-side"><span class="pc-cta">Deschide ${arrow}</span></div></a></li>
+      <li class="node ch-heat"><span class="dot">★</span>
+        <a class="path-card" href="#/teste/mix"><div class="pc-main"><h3>Testul final</h3><p>${MIX_SIZE} de întrebări din toată materia și din subiectele reale, amestecate ca la examen.</p></div><div class="pc-side"><span class="pc-cta">${best.mix != null ? `Cel mai bun: ${best.mix}/${MIX_SIZE}` : 'Începe'} ${arrow}</span></div></a></li>
+    </ol>
+  </section>
+
+  <section class="wrap quick" aria-label="Exersare rapidă">
+    <div class="tiles" data-stagger>
+      <a class="tile ch-volt" href="#/teste/rapid"><span class="t-ico"><svg><use href="#i-bolt"/></svg></span><h3>Quiz rapid</h3><p>${QUICK_SIZE} întrebări, două minute.</p></a>
+      <a class="tile ch-heat" href="${wrong ? '#/teste/gresite' : '#/teste'}"><span class="t-ico"><svg><use href="#i-check"/></svg></span><h3>Greșelile mele</h3><p>${wrong ? `${plural(wrong, 'întrebare', 'întrebări')} de reluat.` : 'Aici apar întrebările greșite, ca să le reiei.'}</p></a>
+      <a class="tile ch-mech" href="#/formule"><span class="t-ico"><svg><use href="#i-sigma"/></svg></span><h3>Fișe de formule</h3><p>Câte una pe capitol, cu căutare.</p></a>
     </div>
   </section>
+
   <section class="constants wrap" aria-labelledby="const-h">
     <h2 id="const-h">Constante de pe foaia de examen</h2>
-    <div class="const-grid">${CONSTANTS.map(([s, v, n]) => `<div><span class="sym">${s}</span><b>${v}</b><small>${n}</small></div>`).join('')}</div>
+    <div class="const-grid" data-stagger>${CONSTANTS.map(([s, v, n]) => `<div><span class="sym">${s}</span><b>${v}</b><small>${n}</small></div>`).join('')}</div>
   </section>`;
+  app.querySelector('[data-scroll]').addEventListener('click', e => { e.preventDefault(); document.getElementById('traseu').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); });
   import('./hero3d.js').then(m => cleanup.push(m.mount(document.getElementById('scene')))).catch(() => {});
 }
 
-function chapter(c) {
-  const read = store.get('read', {});
+/* ================= CAPITOL: privire de ansamblu ================= */
+function chapterHead(c, extra = '') {
+  const d = chDone(c), n = c.lessons.length;
+  return `<section class="ch-head ch-${c.accent}"><div class="wrap">
+    <a class="crumb" href="#/">← Traseul</a>
+    <p class="eyebrow">Capitolul ${c.tag}</p>
+    <h1>${c.title}</h1>
+    <p class="lede">${c.blurb}</p>
+    <div class="ch-progress"><span class="bar"><i style="--v:${d / n}"></i></span><span>${d} din ${n} lecții</span></div>
+    ${extra}
+  </div></section>`;
+}
+
+function overview(c) {
+  const best = store.get('best', {}), next = c.lessons.find(l => !isRead(c, l));
   app.innerHTML = `
-  <section class="ch-head ch-${c.accent}" data-enter>
-    <div class="wrap">
-      <a class="crumb" href="#/">← Acasă</a>
-      <p class="eyebrow">Capitolul ${c.tag}</p>
-      <h1>${c.title}</h1>
-      <p class="lede">${c.blurb}</p>
-    </div>
-  </section>
-  <div class="wrap ch-body ch-${c.accent}">
-    <nav class="toc" aria-label="Lecții">
-      <ol>${c.lessons.map((l, i) => `<li><a href="#/${c.id}/${l.id}" data-l="${l.id}"><span>${String(i + 1).padStart(2, '0')}</span>${l.title}${read[c.id + '/' + l.id] ? '<i aria-label="citită">✓</i>' : ''}</a></li>`).join('')}
-        <li><a href="#/${c.id}/laborator" data-l="laborator"><span>◎</span>Laborator</a></li>
-        <li><a href="#/${c.id}/probleme" data-l="probleme"><span>✎</span>Probleme rezolvate</a></li>
-        <li><a href="#/teste/${c.id}"><span>→</span>Test</a></li>
-      </ol>
-    </nav>
-    <article class="lessons">
-      ${c.lessons.map((l, i) => `
-      <section class="lesson" id="${l.id}">
-        <p class="num">Lecția ${i + 1}</p>
-        <h2>${l.title}</h2>
-        ${l.blocks.map(block).join('')}
-        <button class="mark" data-read="${c.id}/${l.id}" aria-pressed="${!!read[c.id + '/' + l.id]}">${read[c.id + '/' + l.id] ? 'Citită ✓' : 'Marchează ca citită'}</button>
-      </section>
-      ${l.id === c.labAfter ? `<section class="lesson lab" id="laborator"><p class="num">Laborator</p><h2>${c.lab === 'pv' ? 'Diagrama p–V, live' : 'Circuitul simplu, live'}</h2><div id="lab-root" class="lab-root"></div></section>` : ''}`).join('')}
-      <section class="lesson" id="probleme">
-        <p class="num">Exersează</p>
-        <h2>Probleme rezolvate</h2>
-        ${c.problems.map(p => `<details class="problem"><summary><span>${p.title}</span></summary><p class="stmt">${p.statement}</p><div class="sol"><span>Rezolvare</span><p>${p.solution}</p></div></details>`).join('')}
-        <a class="btn primary" href="#/teste/${c.id}">Fă testul capitolului <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      </section>
+  ${chapterHead(c, `<div class="actions">${next ? `<a class="btn primary" href="#/${c.id}/${next.id}">${chDone(c) ? 'Continuă' : 'Începe'}: ${next.title} ${arrow}</a>` : `<a class="btn primary" href="#/teste/${c.id}">Fă testul capitolului ${arrow}</a>`}<a class="btn ghost" href="#/formule/${c.id}">Fișa de formule</a></div>`)}
+  <div class="wrap ch-${c.accent}">
+    <ol class="steps" data-stagger>
+      ${steps(c).map(s => {
+        const lq = OWNQ.filter(q => q.ch === c.id && q.l === s.id).length, sc = best[`l-${c.id}-${s.id}`];
+        const meta = lq ? `${plural(lq, 'întrebare', 'întrebări')} de verificare${sc != null ? ` · scor ${sc}/${lq}` : ''}`
+          : s.id === 'laborator' ? 'Simulare interactivă' : s.id === 'probleme' ? `${plural(c.problems.length, 'problemă', 'probleme')} cu rezolvare` : `${OWNQ.filter(q => q.ch === c.id).length} de întrebări${best[c.id] != null ? ` · cel mai bun ${best[c.id]}` : ''}`;
+        return `<li><a class="step${s.done ? ' done' : ''}${s.id === next?.id ? ' current' : ''}" href="${s.href}">
+          <span class="s-num">${s.done ? '✓' : s.n}</span>
+          <span class="s-body"><b>${s.title}</b><small>${meta}</small></span>
+          <span class="s-tag">${s.done ? 'Gata' : s.id === next?.id ? 'Urmează' : ''}</span>${arrow}
+        </a></li>`;
+      }).join('')}
+    </ol>
+  </div>`;
+}
+
+/* ================= LECȚIE (una pe pagină) ================= */
+function stepper(c, current) {
+  return `<nav class="stepper ch-${c.accent}" aria-label="Pașii capitolului"><div class="wrap"><a class="st-ch" href="#/${c.id}"><span class="tag">${c.tag}</span><span>${c.short}</span></a>
+    <ol>${steps(c).map(s => `<li><a href="${s.href}" class="${s.done ? 'done' : ''}${s.id === current ? ' on' : ''}" title="${s.title}"${s.id === current ? ' aria-current="step"' : ''}>${s.done && s.id !== current ? '✓' : s.n}</a></li>`).join('')}</ol></div></nav>`;
+}
+
+function pager(c, current) {
+  const all = steps(c), i = all.findIndex(s => s.id === current), prev = all[i - 1], next = all[i + 1];
+  return `<nav class="pager" aria-label="Navigare între pași">
+    ${prev ? `<a class="btn ghost" href="${prev.href}">← ${prev.title}</a>` : `<a class="btn ghost" href="#/${c.id}">← Capitolul</a>`}
+    ${next ? `<a class="btn primary" href="${next.href}" data-next>Continuă: ${next.title} ${arrow}</a>` : ''}
+  </nav>`;
+}
+
+function lessonView(c, l) {
+  const i = c.lessons.indexOf(l), qs = OWNQ.filter(q => q.ch === c.id && q.l === l.id);
+  app.innerHTML = `${stepper(c, l.id)}
+  <div class="wrap ch-${c.accent}">
+    <article class="lesson-page">
+      <p class="num">Lecția ${i + 1} din ${c.lessons.length}</p>
+      <h1>${l.title}</h1>
+      ${l.blocks.map(block).join('')}
+      ${qs.length ? `<section class="check" aria-labelledby="chk-h"><div class="check-head"><p class="eyebrow">Verifică-te</p><h2 id="chk-h">${plural(qs.length, 'întrebare', 'întrebări')} despre lecție</h2></div><div class="mini" aria-live="polite"></div></section>` : ''}
+      ${pager(c, l.id)}
     </article>
   </div>`;
-  math(app);
+  if (qs.length) runQuiz(app.querySelector('.mini'), { id: `l-${c.id}-${l.id}`, quiz: qs, ordered: true }, { inline: true, onDone: () => markRead(c, l) });
+  app.querySelector('[data-next]')?.addEventListener('click', () => markRead(c, l));
+}
+
+function labView(c) {
+  app.innerHTML = `${stepper(c, 'laborator')}
+  <div class="wrap ch-${c.accent}"><article class="lesson-page wide">
+    <p class="num">Laborator</p>
+    <h1>${{ pv: 'Diagrama p–V, live', circuit: 'Circuitul simplu, live', incline: 'Planul înclinat, live' }[c.lab]}</h1>
+    <p class="lede">Mută cursoarele și urmărește cum se schimbă mărimile. Încearcă întâi să ghicești rezultatul, apoi verifică.</p>
+    <div id="lab-root" class="lab-root"></div>
+    ${pager(c, 'laborator')}
+  </article></div>`;
   import('./labs.js').then(m => cleanup.push(m.mount(c.lab, document.getElementById('lab-root'))));
-
-  app.querySelectorAll('[data-read]').forEach(b => b.addEventListener('click', () => {
-    const r = store.get('read', {}); const k = b.dataset.read;
-    r[k] = !r[k]; store.set('read', r);
-    b.setAttribute('aria-pressed', r[k]); b.textContent = r[k] ? 'Citită ✓' : 'Marchează ca citită';
-    const link = app.querySelector(`.toc a[data-l="${k.split('/')[1]}"]`);
-    link.querySelector('i')?.remove(); if (r[k]) link.insertAdjacentHTML('beforeend', '<i aria-label="citită">✓</i>');
-  }));
-
-  // Lecția curentă evidențiată în cuprins.
-  const links = Object.fromEntries([...app.querySelectorAll('.toc a[data-l]')].map(a => [a.dataset.l, a]));
-  const io = new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting) { Object.values(links).forEach(a => a.classList.remove('on')); links[e.target.id]?.classList.add('on'); }
-  }), { rootMargin: '-30% 0px -60% 0px' });
-  app.querySelectorAll('.lesson').forEach(s => io.observe(s));
-  cleanup.push(() => io.disconnect());
 }
 
-function tests() {
-  const best = store.get('best', {});
-  app.innerHTML = `
-  <section class="ch-head" data-enter><div class="wrap">
-    <p class="eyebrow">Teste</p><h1>Verifică-te înainte de examen</h1>
-    <p class="lede">Itemi tip subiectul I, cu explicație după fiecare răspuns. Ordinea se amestecă la fiecare încercare.</p>
-  </div></section>
-  <div class="wrap cards tests">
-    <a class="card mix" href="#/teste/mix">
-      <div class="card-top"><span class="tag">∑</span><span class="meta">${MIX_SIZE} întrebări la întâmplare</span></div>
-      <h3>Test amestecat: toate capitolele</h3>
-      <p>Întrebări din mecanică, termodinamică și curent continuu, plus din modelele de bac, amestecate ca la examen.</p>
-      <div class="score-bar"><i style="--v:${best.mix != null ? best.mix / MIX_SIZE : 0}"></i></div>
-      <div class="card-foot"><span>${best.mix != null ? `Cel mai bun: <b>${best.mix}/${MIX_SIZE}</b>` : 'Nerezolvat'}</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></div>
-    </a>${CHAPTERS.map(c => `
-    <a class="card ch-${c.accent}" href="#/teste/${c.id}">
-      <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${c.quiz.length} întrebări</span></div>
-      <h3>${c.short}</h3>
-      <div class="score-bar"><i style="--v:${best[c.id] != null ? best[c.id] / c.quiz.length : 0}"></i></div>
-      <div class="card-foot"><span>${best[c.id] != null ? `Cel mai bun: <b>${best[c.id]}/${c.quiz.length}</b>` : 'Nerezolvat'}</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></div>
-    </a>`).join('')}</div>`;
+function problemsView(c) {
+  app.innerHTML = `${stepper(c, 'probleme')}
+  <div class="wrap ch-${c.accent}"><article class="lesson-page">
+    <p class="num">Exersează</p><h1>Probleme rezolvate</h1>
+    <p class="lede">Încearcă singur fiecare problemă pe o foaie, apoi deschide rezolvarea.</p>
+    <div data-stagger>${c.problems.map(p => `<details class="problem"><summary><span>${p.title}</span></summary><p class="stmt">${p.statement}</p><div class="sol"><span>Rezolvare</span><p>${p.solution}</p></div></details>`).join('')}</div>
+    ${pager(c, 'probleme')}
+  </article></div>`;
 }
 
-function quiz(c) {
-  const qs = shuffle(c.quiz);
+/* ================= QUIZ (pagină întreagă sau în lecție) ================= */
+function runQuiz(box, t, { inline = false, onDone } = {}) {
+  const qs = t.ordered ? t.quiz : shuffle(t.quiz);
   let idx = 0, score = 0;
   const draw = () => {
     if (idx === qs.length) {
-      const best = store.get('best', {});
-      best[c.id] = Math.max(best[c.id] ?? 0, score); store.set('best', best);
-      const pct = Math.round(score / qs.length * 100);
-      app.querySelector('.quiz').innerHTML = `
-        <div class="result"><p class="eyebrow">Rezultat</p><p class="big">${score}<span>/${qs.length}</span></p>
-        <p>${pct >= 90 ? 'Excelent. Ești pregătit pentru subiectul I.' : pct >= 60 ? 'Bine. Recitește explicațiile la care ai greșit.' : 'Mai treci o dată prin lecții, apoi reia testul.'}</p>
-        <div class="actions"><button class="btn primary" id="again">${c.mixed ? 'Alt set de întrebări' : 'Reia testul'}</button><a class="btn ghost" href="${byId[c.id] ? '#/' + c.id : c.back || '#/teste'}">${byId[c.id] ? 'Înapoi la lecții' : 'Înapoi'}</a></div></div>`;
-      app.querySelector('#again').onclick = () => quiz(testById(c.id));
+      const best = store.get('best', {}); best[t.id] = Math.max(best[t.id] ?? 0, score); store.set('best', best);
+      onDone?.();
+      const pct = score / qs.length;
+      box.innerHTML = `<div class="result${inline ? ' small' : ''}">
+        ${ring(pct, `${score}/${qs.length}`)}
+        <p>${pct >= 0.9 ? 'Excelent, ai prins tot.' : pct >= 0.6 ? 'Bine. Uită-te încă o dată la explicațiile greșite.' : 'Recitește lecția și reia întrebările.'}</p>
+        <div class="actions"><button class="btn ${inline ? 'ghost' : 'primary'}" data-again>${t.mixed ? 'Alt set de întrebări' : 'Reia'}</button>${inline ? '' : `<a class="btn ghost" href="${t.back || '#/teste'}">Înapoi</a>`}</div></div>`;
+      requestAnimationFrame(() => requestAnimationFrame(() => box.querySelectorAll('.ring-fg').forEach(r => r.setAttribute('stroke-dashoffset', r.dataset.to))));
+      if (pct >= 0.9) burst(box.querySelector('.ring'));
+      box.querySelector('[data-again]').onclick = () => runQuiz(box, t.mixed ? testById(t.id) : t, { inline, onDone });
       return;
     }
-    const q = qs[idx];
-    app.querySelector('.quiz').innerHTML = `
-      <div class="q-top"><span>Întrebarea ${idx + 1} din ${qs.length}</span><span>Scor ${score}</span></div>
+    const q = qs[idx], c = byId[q.ch];
+    box.innerHTML = `<div class="qcard">
+      <div class="q-top"><span>${idx + 1} / ${qs.length}</span>${t.mixed ? `<span class="q-src ch-${c.accent}"><span class="tag">${c.tag}</span>${q.src || c.short}</span>` : ''}<span>Scor ${score}</span></div>
       <div class="q-bar"><i style="--v:${idx / qs.length}"></i></div>
-      ${c.mixed ? `<p class="q-src ch-${byId[q.ch].accent}"><span class="tag">${byId[q.ch].tag}</span>${q.src || byId[q.ch].short}</p>` : ''}
       <h2 class="q">${q.q}</h2>
-      <div class="opts">${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span>${o}</button>`).join('')}</div>
-      <div class="why" hidden></div>`;
-    const box = app.querySelector('.quiz'); math(box);
+      <div class="opts" data-stagger>${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span>${o}</button>`).join('')}</div>
+      <div class="why" hidden></div></div>`;
+    box.querySelectorAll('[data-stagger]').forEach(g => [...g.children].forEach((el, i) => el.style.setProperty('--i', i)));
+    math(box);
     box.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
-      const pick = +b.dataset.i, ok = pick === q.a; if (ok) score++;
+      const ok = +b.dataset.i === q.a; if (ok) score++;
+      const wrong = store.get('wrong', {}); if (ok) delete wrong[q.id]; else wrong[q.id] = 1; store.set('wrong', wrong);
       box.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (+x.dataset.i === q.a) x.classList.add('right'); });
       if (!ok) b.classList.add('wrong');
       const why = box.querySelector('.why'); why.hidden = false;
-      why.innerHTML = `<p><b>${ok ? 'Corect.' : 'Greșit.'}</b> ${q.why ?? `Răspunsul corect este <b>${'abcd'[q.a]}</b>, conform baremului oficial${q.src ? ` (${q.src})` : ''}.`}</p><button class="btn primary" id="next">${idx + 1 === qs.length ? 'Vezi rezultatul' : 'Următoarea'} <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>`;
-      math(why); const n = why.querySelector('#next'); n.focus(); n.onclick = () => { idx++; draw(); };
+      why.innerHTML = `<p><b>${ok ? 'Corect.' : 'Greșit.'}</b> ${q.why ?? `Răspunsul corect este <b>${'abcd'[q.a]}</b>, conform baremului oficial.`}</p><button class="btn primary" data-next>${idx + 1 === qs.length ? 'Vezi rezultatul' : 'Următoarea'} ${arrow}</button>`;
+      math(why); const n = why.querySelector('[data-next]'); n.focus({ preventScroll: true }); n.onclick = () => { idx++; draw(); };
     }));
   };
-  app.innerHTML = `<section class="ch-head ch-${c.accent} slim" data-enter><div class="wrap"><a class="crumb" href="${c.back || '#/teste'}">← ${c.back ? 'Modele bac' : 'Teste'}</a><h1>Test: ${c.short}</h1></div></section>
-    <div class="wrap"><div class="quiz ch-${c.accent}" aria-live="polite"></div></div>`;
   draw();
 }
 
+// Mică explozie de puncte colorate la un scor foarte bun.
+function burst(anchor) {
+  if (reduce || !anchor) return;
+  const r = anchor.getBoundingClientRect(), colors = ['var(--heat)', 'var(--volt)', 'var(--mech)', 'var(--ink)'];
+  for (let i = 0; i < 26; i++) {
+    const s = document.createElement('i'); s.className = 'spark';
+    const a = Math.random() * Math.PI * 2, d = 60 + Math.random() * 90;
+    s.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;background:${colors[i % 4]}`;
+    document.body.appendChild(s); setTimeout(() => s.remove(), 1000);
+  }
+}
+
+function quizPage(t) {
+  app.innerHTML = `<section class="ch-head ch-${t.accent} slim"><div class="wrap"><a class="crumb" href="${t.back || '#/teste'}">← Înapoi</a><h1>${t.title}</h1></div></section>
+    <div class="wrap"><div class="quiz ch-${t.accent}" aria-live="polite"></div></div>`;
+  if (!t.quiz.length) { app.querySelector('.quiz').innerHTML = '<p class="empty">Nicio întrebare aici încă. Când greșești una, apare în lista asta.</p>'; return; }
+  runQuiz(app.querySelector('.quiz'), t);
+}
+
+/* ================= TESTE ================= */
+function tests() {
+  const best = store.get('best', {}), wrong = Object.keys(store.get('wrong', {})).length;
+  const card = (href, cls, tag, meta, title, text, score) => `<a class="card ${cls}" href="${href}">
+    <div class="card-top"><span class="tag">${tag}</span><span class="meta">${meta}</span></div><h3>${title}</h3>${text ? `<p>${text}</p>` : ''}
+    <div class="card-foot"><span>${score}</span>${arrow}</div></a>`;
+  app.innerHTML = `
+  <section class="ch-head"><div class="wrap">
+    <p class="eyebrow">Teste</p><h1>Verifică-te înainte de examen</h1>
+    <p class="lede">Alege cât timp ai: două minute pentru un quiz rapid, câteva minute pentru o lecție sau un test întreg ca la examen.</p>
+  </div></section>
+  <div class="wrap tests">
+    <h2 class="t-h">Recomandate</h2>
+    <div class="cards" data-stagger>
+      ${card('#/teste/rapid', 'ch-volt', '⚡', `${QUICK_SIZE} întrebări`, 'Quiz rapid', 'Întrebări la întâmplare din toate lecțiile.', best.rapid != null ? `Cel mai bun: <b>${best.rapid}/${QUICK_SIZE}</b>` : 'Nerezolvat')}
+      ${card('#/teste/mix', 'ch-heat', '★', `${MIX_SIZE} întrebări`, 'Testul final', 'Toată materia, plus itemi din subiectele reale de bac.', best.mix != null ? `Cel mai bun: <b>${best.mix}/${MIX_SIZE}</b>` : 'Nerezolvat')}
+      ${card('#/teste/gresite', 'ch-mech', '↺', plural(wrong, 'întrebare', 'întrebări'), 'Greșelile mele', 'Fiecare întrebare greșită ajunge aici până o rezolvi corect.', wrong ? 'De reluat' : 'Nimic de reluat')}
+    </div>
+    <h2 class="t-h">Pe capitole</h2>
+    <div class="cards" data-stagger>${CHAPTERS.map(c => card(`#/teste/${c.id}`, `ch-${c.accent}`, c.tag, `${OWNQ.filter(q => q.ch === c.id).length} întrebări`, c.short, '', best[c.id] != null ? `Cel mai bun: <b>${best[c.id]}</b>` : 'Nerezolvat')).join('')}</div>
+    <h2 class="t-h">Pe lecții</h2>
+    <div class="by-lesson">${CHAPTERS.map(c => `<div class="bl ch-${c.accent}"><h3><span class="tag">${c.tag}</span>${c.short}</h3><div class="chips" data-stagger>${c.lessons.map(l => {
+      const sc = best[`l-${c.id}-${l.id}`], n = OWNQ.filter(q => q.ch === c.id && q.l === l.id).length;
+      return `<a class="chip${sc === n ? ' full' : ''}" href="#/teste/l-${c.id}-${l.id}">${l.title}<small>${sc != null ? `${sc}/${n}` : n}</small></a>`;
+    }).join('')}</div></div>`).join('')}</div>
+    <h2 class="t-h">Din subiectele de bac</h2>
+    <div class="cards">${card('#/bac', 'ch-volt', '✎', `${BACQ.length} itemi`, 'Modele de bac pe ani', 'Subiectul I din fiecare variantă oficială, ca quiz.', 'Alege varianta')}</div>
+  </div>`;
+}
+
+/* ================= MODELE BAC ================= */
 function bac() {
   const best = store.get('best', {});
   const years = [...new Set(BAC.map(m => m.year))].sort((a, b) => b - a);
@@ -218,12 +342,11 @@ function bac() {
     ${p.fig || p.broken ? `<p class="stmt pdf-note">${p.fig ? 'Problema are o figură' : 'Unele formule nu s-au putut copia'}: deschide subiectul în PDF.</p>` : ''}
     ${Object.keys(p.results).length ? `<div class="sol"><span>Rezultate din barem</span>${Object.entries(p.results).map(([k, v]) => `<p><b>${k}.</b> ${esc(v.join('; '))}</p>`).join('')}</div>` : ''}
   </details>`;
-  // O arie (A, B sau C) dintr-o variantă: quiz-ul la subiectul I și problemele II–III
   const area = m => {
     const i = BAC.indexOf(m), c = byId[m.ch], left = 5 - m.quiz.length;
     return `<div class="area ch-${c.accent}" data-ch="${m.ch}">
       <h4><span class="tag">${c.tag}</span>${c.short}</h4>
-      ${m.quiz.length ? `<a class="btn ghost sm" href="#/teste/bac-${i}">Subiectul I ca quiz · ${m.quiz.length} ${m.quiz.length === 1 ? 'item' : 'itemi'}${best['bac-' + i] != null ? ` · scor ${best['bac-' + i]}` : ''}</a>` : ''}
+      ${m.quiz.length ? `<a class="btn ghost sm" href="#/teste/bac-${i}">Subiectul I ca quiz · ${plural(m.quiz.length, 'item', 'itemi')}${best['bac-' + i] != null ? ` · scor ${best['bac-' + i]}` : ''}</a>` : ''}
       ${left > 0 ? `<p class="small">${left === 1 ? 'Un item are' : `${left} itemi au`} figură sau formule care nu se pot copia: ${left === 1 ? 'e' : 'sunt'} doar în PDF.</p>` : ''}
       ${m.problems.map(problem).join('')}
     </div>`;
@@ -244,7 +367,7 @@ function bac() {
     </article>`;
   };
   app.innerHTML = `
-  <section class="ch-head" data-enter><div class="wrap">
+  <section class="ch-head"><div class="wrap">
     <p class="eyebrow">Modele de bac</p><h1>Subiectele din anii trecuți</h1>
     <p class="lede">${variants.length} variante oficiale, din ${years.at(-1)} până în ${years[0]}, fiecare cu subiectul complet și baremul. Lucrează pe hârtie și verifică-te cu baremul, sau rezolvă subiectul I ca quiz.</p>
     <aside class="note paper"><span>Pe hârtie</span><p>La examen alegi <b>două arii</b> din patru și ai <b>3 ore</b>. Deschide subiectul, pune un cronometru, rezolvă, apoi corectează-te cu baremul. Fiecare arie are 45 de puncte, iar 10 puncte se dau din oficiu.</p></aside>
@@ -254,8 +377,8 @@ function bac() {
     </div>
   </div></section>
   <div class="wrap sheet">${years.map(y => `
-    <section class="year" id="${y}"><h2>${y}</h2>
-      <div class="variants">${variants.filter(ms => ms[0].year === y).sort((a, b) => a[0].profile.localeCompare(b[0].profile) || sessionRank(a[0].session) - sessionRank(b[0].session)).map(card).join('')}</div>
+    <section class="year" id="y${y}"><h2>${y}</h2>
+      <div class="variants" data-stagger>${variants.filter(ms => ms[0].year === y).sort((a, b) => a[0].profile.localeCompare(b[0].profile) || sessionRank(a[0].session) - sessionRank(b[0].session)).map(card).join('')}</div>
     </section>`).join('')}</div>`;
   const s = app.querySelector('.seg');
   s.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
@@ -267,51 +390,50 @@ function bac() {
 const seg = (name, opts, value) => `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([v, l]) =>
   `<button type="button" role="radio" data-v="${v}" aria-checked="${v === value}">${l}</button>`).join('')}</div>`;
 
-function formulas() {
-  const groups = CHAPTERS.flatMap(c => c.lessons.map(l => ({ c, l, items: l.blocks.filter(b => b.t === 'f').flatMap(b => b.items) })).filter(g => g.items.length));
+/* ================= FIȘE DE FORMULE (una pe capitol) ================= */
+function formulas(c) {
+  const groups = c.lessons.map(l => ({ l, items: l.blocks.filter(b => b.t === 'f').flatMap(b => b.items) })).filter(g => g.items.length);
   app.innerHTML = `
-  <section class="ch-head slim" data-enter><div class="wrap">
-    <p class="eyebrow">Foaia de formule</p><h1>Toate formulele, într-un loc</h1>
-    <label class="search"><span class="sr">Caută o formulă</span><input id="q" type="search" placeholder="Caută: randament, izobară, Ohm…" autocomplete="off"></label>
+  <section class="ch-head ch-${c.accent} slim"><div class="wrap">
+    <p class="eyebrow">Fișe de formule</p><h1>Formulele: ${c.short.toLowerCase()}</h1>
+    <nav class="tabs" aria-label="Capitol">${CHAPTERS.map(x => `<a class="ch-${x.accent}" href="#/formule/${x.id}"${x === c ? ' aria-current="page"' : ''}><span class="tag">${x.tag}</span>${x.short}</a>`).join('')}</nav>
+    <label class="search"><span class="sr">Caută o formulă</span><input id="q" type="search" placeholder="Caută în ${c.short.toLowerCase()}…" autocomplete="off"></label>
   </div></section>
-  <div class="wrap sheet">${groups.map(g => `
-    <section class="fgroup ch-${g.c.accent}"><h2><span class="tag">${g.c.tag}</span>${g.l.title}</h2>
-      <div class="formulas">${g.items.map(([n, f]) => `<div class="formula" data-s="${esc((n + ' ' + g.l.title).toLowerCase())}"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>
-    </section>`).join('')}<p class="empty" hidden>Nicio formulă găsită.</p></div>`;
-  math(app);
+  <div class="wrap sheet ch-${c.accent}">${groups.map(g => `
+    <section class="fgroup"><h2><a href="#/${c.id}/${g.l.id}">${g.l.title} <small>→ lecția</small></a></h2>
+      <div class="formulas" data-stagger>${g.items.map(([n, f]) => `<div class="formula" data-s="${esc(n.toLowerCase())}"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>
+    </section>`).join('')}<p class="empty" hidden>Nicio formulă găsită în acest capitol.</p></div>`;
   const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
   app.querySelector('#q').addEventListener('input', e => {
     const q = norm(e.target.value.trim().toLowerCase()); let any = false;
     app.querySelectorAll('.fgroup').forEach(g => {
-      let n = 0; g.querySelectorAll('.formula').forEach(f => { const m = norm(f.dataset.s).includes(q); f.hidden = !m; n += m; });
+      let n = 0; g.querySelectorAll('.formula').forEach(f => { const m = norm(f.dataset.s + ' ' + g.textContent.toLowerCase()).includes(q); f.hidden = !m; n += m; });
       g.hidden = !n; any ||= n > 0;
     });
     app.querySelector('.empty').hidden = any;
   });
 }
 
-/* ---------- router ---------- */
+/* ================= ROUTER ================= */
 function route() {
   cleanup.forEach(f => f?.()); cleanup = [];
-  const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
-  if (!byId[a]) app.dataset.view = '';
+  const [a = '', b] = location.hash.replace(/^#\/?/, '').split('/');
   document.querySelectorAll('[data-nav]').forEach(n => n.toggleAttribute('aria-current', n.dataset.nav === a || (n.dataset.nav === 'lectii' && (!a || !!byId[a]))));
-  if (a === 'formule') formulas();
-  else if (a === 'bac') { bac(); if (b) { requestAnimationFrame(() => document.getElementById(b)?.scrollIntoView()); return; } }
-  else if (a === 'teste') { const t = b && testById(b); t ? quiz(t) : tests(); }
-  else if (byId[a]) {
-    if (app.dataset.view !== a) chapter(byId[a]);
-    app.dataset.view = a;
-    if (b) { requestAnimationFrame(() => document.getElementById(b)?.scrollIntoView()); return; }
-  } else home();
-  scrollTo(0, 0);
+  const c = byId[a];
+  let target = null;
+  if (a === 'formule') formulas(byId[b] || CHAPTERS[0]);
+  else if (a === 'bac') { bac(); if (b) target = 'y' + b; }
+  else if (a === 'teste') { const t = b && testById(b); t ? quizPage(t) : tests(); }
+  else if (c && !b) overview(c);
+  else if (c && b === 'laborator') labView(c);
+  else if (c && b === 'probleme') problemsView(c);
+  else if (c && c.lessons.find(l => l.id === b)) lessonView(c, c.lessons.find(l => l.id === b));
+  else home();
+  enter();
+  if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView());
+  else scrollTo(0, 0);
 }
-// Navigarea în același capitol nu redesenează pagina, doar derulează.
-addEventListener('hashchange', () => {
-  const [a] = location.hash.replace(/^#\/?/, '').split('/');
-  if (byId[a] && app.dataset.view === a) { const b = location.hash.split('/')[2]; document.getElementById(b)?.scrollIntoView({ behavior: 'smooth' }); return; }
-  route();
-});
+addEventListener('hashchange', route);
 route();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
