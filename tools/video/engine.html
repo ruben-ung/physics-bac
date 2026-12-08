@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ro"><head><meta charset="utf-8"><title>Motorul Otto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#111}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Motorul Otto în 4 timpi: piston–bielă–arbore cotit + diagrama p–V sincronizată.
+// Randare cadru cu cadru (determinist), codare H.264 cu WebCodecs, mux MP4. #sheet = doar cadre de previzualizare.
+import * as THREE from 'three';
+import { Muxer, ArrayBufferTarget } from 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs';
+
+const S = 1080, FPS = 30, DUR = 24, RATE = 120;           // 120°/s → un ciclu (720°) la 6 s
+const r = 0.5, l = 1.6, EPS = 8, G = 1.4;                  // rază manivelă (cursa = 1), lungime bielă, raport de compresie
+const Vc = 1 / (EPS - 1), Vmax = Vc + 2 * r;               // volume în unități „arie piston × lungime”
+const p0 = 1, p2 = p0 * EPS ** G, p3 = 2.5 * p2, p4 = p3 / EPS ** G;
+const ETA = 1 - EPS ** (1 - G);
+const INK = '#ece8e1', MUTED = 'rgba(236,232,225,0.55)', DIM = 'rgba(236,232,225,0.28)', HEAT = '#f2a65a', COOL = '#6fa8ff';
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+const mix = (a, b, k) => a + (b - a) * k;
+const rad = d => d * Math.PI / 180;
+
+// ---------- cinematică ----------
+const pinY = th => r * Math.cos(th) + Math.sqrt(l * l - (r * Math.sin(th)) ** 2);
+const vol = c => Vc + (l + r - pinY(rad(c)));
+function pres(c) {
+  const V = vol(c), comp = p0 * (Vmax / V) ** G, exp = p3 * (Vc / V) ** G;
+  if (c < 180) return p0;
+  if (c < 360) return comp;
+  if (c < 540) return mix(comp, exp, ease((c - 360) / 14));
+  return mix(exp, p0, ease((c - 540) / 16));
+}
+
+// ---------- scenă 3D ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(S, S);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+// mediu de studio: fundal închis + câteva panouri luminoase → reflexii cromate cu contrast, ca la o randare de produs
+{ const env = new THREE.Scene(); env.background = new THREE.Color(0x0c0c0d);
+  const panel = (w, h, col, k, pos, look) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(...pos); m.lookAt(...look); env.add(m); };
+  panel(6, 3, 0xffffff, 3.2, [0, 6, 1], [0, 0, 0]);          // softbox sus
+  panel(1.2, 8, 0xffffff, 4, [-5, 1, 2], [0, 0, 0]);         // bandă stânga
+  panel(1.2, 8, 0xdfe8ff, 2.5, [5, 1, -1], [0, 0, 0]);       // bandă dreapta, rece
+  panel(3, 0.8, 0xff8a3a, 1.1, [2, -4, 3], [0, 0, 0]);       // reflex cald jos, ca jarul din piston
+  panel(8, 4, 0x2a2c30, 1, [0, 0, -6], [0, 0, 0]);
+  panel(7, 3, 0xffffff, 1.0, [1, 0, 7], [0, 0, 0]);        // umplere frontală discretă
+  scene.environment = pmrem.fromScene(env, 0.02).texture; }
+
+function radialTex(stops, size = 512) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+scene.background = radialTex([[0, '#3a3b3e'], [0.55, '#232426'], [1, '#121213']]);
+
+const metal = new THREE.MeshStandardMaterial({ color: 0xe2e5ea, metalness: 1, roughness: 0.22, envMapIntensity: 2.4 });
+const steel = new THREE.MeshStandardMaterial({ color: 0xc4c9d0, metalness: 1, roughness: 0.3, envMapIntensity: 2.2 });
+const dark = new THREE.MeshStandardMaterial({ color: 0x80858d, metalness: 1, roughness: 0.38, envMapIntensity: 1.8 });
+const ceramic = new THREE.MeshStandardMaterial({ color: 0xe9e4da, metalness: 0, roughness: 0.45 });
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1a1a, 0.35));
+const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(3, 5, 4); scene.add(key);
+const fire = new THREE.PointLight(0xff7a2a, 0, 6, 1.6); scene.add(fire);
+
+const cylZ = (rad, len, seg = 48) => new THREE.CylinderGeometry(rad, rad, len, seg).rotateX(Math.PI / 2);
+const extrude = (shape, depth) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 3, curveSegments: 40 }); g.translate(0, 0, -depth / 2); return g; };
+
+// arbore cotit (axa z)
+const crank = new THREE.Group(); scene.add(crank);
+for (const s of [-1, 1]) { const j = new THREE.Mesh(cylZ(0.2, 0.5), steel); j.position.z = s * 0.56; crank.add(j); }
+const web = new THREE.Shape();
+web.moveTo(-0.62 * Math.cos(0.42), -0.62 * Math.sin(0.42));
+web.absarc(0, 0, 0.62, Math.PI + 0.42, 2 * Math.PI - 0.42, false);
+web.lineTo(0.27, r); web.absarc(0, r, 0.27, 0, Math.PI, false); web.closePath();
+for (const s of [-1, 1]) { const w = new THREE.Mesh(extrude(web, 0.11), metal); w.position.z = s * 0.25; crank.add(w); }
+const cpin = new THREE.Mesh(cylZ(0.165, 0.42), steel); cpin.position.y = r; crank.add(cpin);
+
+// bielă (construită de-a lungul +y, de la fusul manetonului la bolț)
+const rod = new THREE.Group(); scene.add(rod);
+const ring = (ro, ri) => { const s = new THREE.Shape(); s.absarc(0, 0, ro, 0, Math.PI * 2); const h = new THREE.Path(); h.absarc(0, 0, ri, 0, Math.PI * 2, true); s.holes.push(h); return s; };
+rod.add(new THREE.Mesh(extrude(ring(0.27, 0.17), 0.15), metal));
+const small = new THREE.Mesh(extrude(ring(0.15, 0.085), 0.15), metal); small.position.y = l; rod.add(small);
+const shank = new THREE.Shape(); shank.moveTo(-0.09, 0.2); shank.lineTo(0.09, 0.2); shank.lineTo(0.06, l - 0.12); shank.lineTo(-0.06, l - 0.12); shank.closePath();
+rod.add(new THREE.Mesh(extrude(shank, 0.1), metal));
+for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 16), dark); b.position.set(s * 0.21, -0.12, 0.09); rod.add(b); }
+
+// piston (profil prin rotație, cu canale de segmenți)
+const prof = [[0, 0.32], [0.55, 0.32], [0.55, -0.3], [0.615, -0.3], [0.615, 0.2]];
+for (const y of [0.22, 0.29, 0.36]) prof.push([0.615, y], [0.59, y], [0.59, y + 0.025], [0.615, y + 0.025]);
+prof.push([0.615, 0.43], [0.6, 0.45], [0, 0.45]);
+const piston = new THREE.Group(); scene.add(piston);
+piston.add(new THREE.Mesh(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 72), metal));
+const crownMat = new THREE.MeshStandardMaterial({ color: 0x8d8f94, metalness: 0.9, roughness: 0.4, emissive: 0xffffff, emissiveMap: radialTex([[0, '#ffd7a0'], [0.5, '#ff7a2a'], [1, '#7a2a10']]), emissiveIntensity: 0.4 });
+const crown = new THREE.Mesh(new THREE.CircleGeometry(0.6, 64).rotateX(-Math.PI / 2), crownMat); crown.position.y = 0.451; piston.add(crown);
+piston.add(new THREE.Mesh(cylZ(0.09, 1.245, 24), dark));
+
+// cilindru transparent, chiulasă, supape, bujie
+const crownTDC = r + l + 0.45, headY = crownTDC + Vc;     // volumul mort = arie × Vc
+const linerBot = 1.0;                                       // cilindrul acoperă pistonul la PMI; la PME fusta iese puțin
+const glass = new THREE.MeshStandardMaterial({ color: 0xcdd8e8, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
+const liner = new THREE.Mesh(new THREE.CylinderGeometry(0.645, 0.645, headY - linerBot, 72, 1, true), glass); liner.position.y = (headY + linerBot) / 2; scene.add(liner);
+const lip = new THREE.Mesh(new THREE.TorusGeometry(0.645, 0.008, 8, 96).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8b93a0, transparent: true, opacity: 0.5 })); lip.position.y = linerBot; scene.add(lip);
+const head = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.22, 72), metal); head.position.y = headY + 0.11; scene.add(head);
+const valves = [-1, 1].map(s => {
+  const v = new THREE.Group(); v.position.x = s * 0.3;
+  v.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.11, 0.04, 40), steel));
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.5, 16), steel); stem.position.y = 0.25; v.add(stem);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 24), dark); cap.position.y = 0.45; v.add(cap);
+  scene.add(v); return v;
+});
+const plug = new THREE.Group(); plug.position.y = headY + 0.22; scene.add(plug);
+{ const c = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.26, 24), ceramic); c.position.y = 0.2; plug.add(c);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.08, 6), dark); h.position.y = 0.04; plug.add(h); }
+const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex([[0, 'rgba(255,255,255,1)'], [0.15, 'rgba(255,214,150,0.9)'], [0.45, 'rgba(255,120,40,0.25)'], [1, 'rgba(255,90,20,0)']], 256), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+spark.position.set(0, headY - 0.04, 0); scene.add(spark);
+
+// gazul din cilindru: culoarea spune starea lui
+const gasMat = new THREE.MeshBasicMaterial({ color: 0x6fa8ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
+const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1, 64), gasMat); scene.add(gas);
+const cBlue = new THREE.Color('#5d8fe0'), cBlue2 = new THREE.Color('#9cc0ff'), cFlame = new THREE.Color('#ffcf8a'), cHot = new THREE.Color('#ff7a2a'), cSmoke = new THREE.Color('#6d655e');
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+const target = new THREE.Vector3(0, 0.95, 0);
+camera.setViewOffset(S, S, -70, -10, S, S);                 // modelul puțin la dreapta: lasă loc textului din stânga
+
+function setScene(t) {
+  const c = (t * RATE) % 720, th = rad(c), yp = pinY(th);
+  crank.rotation.z = -th;
+  const px = r * Math.sin(th), py = r * Math.cos(th);
+  rod.position.set(px, py, 0); rod.rotation.z = Math.asin(r * Math.sin(th) / l);
+  piston.position.y = yp;
+  const crownY = yp + 0.45;
+  gas.position.y = (crownY + headY) / 2; gas.scale.y = headY - crownY - 0.004;
+  // supape: admisie deschisă în timpul 1, evacuare în timpul 4
+  const lift = (a, b) => (c > a && c < b) ? 0.075 * Math.sin(Math.PI * (c - a) / (b - a)) : 0;
+  valves[0].position.y = headY - 0.02 - lift(0, 180);
+  valves[1].position.y = headY - 0.02 - lift(540, 720);
+  // aprindere la PMI (c = 360) și răcire în timpul destinderii
+  const flash = c >= 352 && c < 400 ? Math.exp(-(((c - 360) / 9) ** 2)) : 0;
+  const heat = c >= 356 && c < 540 ? ease((c - 356) / 8) * (1 - 0.65 * (c - 356) / 184) : 0;
+  spark.scale.setScalar(0.05 + 1.3 * flash); spark.material.opacity = flash;
+  fire.position.set(0, crownY + 0.2, 0.3); fire.intensity = 9 * heat + 14 * flash;
+  crownMat.emissiveIntensity = 0.35 + 1.1 * heat;
+  let col, op;
+  if (c < 180) { col = cBlue; op = 0.16 + 0.04 * (c / 180); }
+  else if (c < 360) { const k = (c - 180) / 180; col = cBlue.clone().lerp(cBlue2, k); op = mix(0.2, 0.42, k * k); }
+  else if (c < 540) { const k = clamp((c - 360) / 180); col = cFlame.clone().lerp(cHot, ease(k * 2)).lerp(cSmoke, ease((k - 0.5) * 2)); op = mix(0.75, 0.22, ease(k)); }
+  else { const k = (c - 540) / 180; col = cSmoke; op = mix(0.22, 0.05, k); }
+  gasMat.color.copy(col); gasMat.opacity = op;
+  // camera: rotire lentă în jurul motorului, apoi se oprește în trei sferturi
+  const az = rad(mix(38, -24, ease(t / 15)) + 4 * Math.sin(t * 0.25)), el = rad(mix(16, 10, ease(t / 20)));
+  const D = 11;
+  camera.position.set(target.x + D * Math.sin(az) * Math.cos(el), target.y + D * Math.sin(el), target.z + D * Math.cos(az) * Math.cos(el));
+  camera.lookAt(target);
+  return c;
+}
+
+// ---------- strat 2D: text + diagrama p–V ----------
+const out = document.createElement('canvas'); out.width = out.height = S; document.body.append(out);
+const g = out.getContext('2d');
+const STROKES = [
+  ['Admisie', 'Pistonul coboară, supapa de admisie e deschisă: cilindrul se umple cu amestec proaspăt.', '0 → 1'],
+  ['Compresie', 'Supapele sunt închise. Gazul e comprimat adiabatic: presiunea și temperatura cresc.', '1 → 2'],
+  ['Aprindere și destindere', 'Scânteia aprinde amestecul (căldura Q₁ intră la volum constant), apoi gazul împinge pistonul. Este timpul motor.', '2 → 3 → 4'],
+  ['Evacuare', 'Supapa de evacuare se deschide: gazul cedează Q₂, iar pistonul împinge afară gazele arse.', '4 → 1 → 0'],
+];
+const F = { serif: '"Instrument Serif"', sans: 'Geist', mono: '"JetBrains Mono"' };
+function wrap(text, x, y, w, lh) {
+  let line = '';
+  for (const word of text.split(' ')) { const t = line ? line + ' ' + word : word; if (g.measureText(t).width > w && line) { g.fillText(line, x, y); y += lh; line = word; } else line = t; }
+  g.fillText(line, x, y); return y;
+}
+// diagrama p–V
+const PV = { x: 770, y: 330, w: 240, h: 270 };
+const vx = V => PV.x + (V - Vc * 0.55) / (Vmax * 1.08 - Vc * 0.55) * PV.w;
+const py_ = p => PV.y + PV.h - 6 - p / (p3 * 1.06) * (PV.h - 10);
+const pathPts = Array.from({ length: 361 }, (_, i) => { const c = i * 2; return [vx(vol(c)), py_(pres(c))]; });
+function line(pts) { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); }
+
+function overlay(t, c, cam) {
+  g.clearRect(0, 0, S, S);
+  g.drawImage(renderer.domElement, 0, 0);
+  const a1 = ease((t - 0.4) / 1.2), a2 = ease((t - 1.6) / 1.2), a3 = ease((t - 2.8) / 1.2), a4 = ease((t - 12) / 1.4);
+  g.textBaseline = 'alphabetic';
+  // titlu
+  g.globalAlpha = a1;
+  g.fillStyle = HEAT; g.beginPath(); g.roundRect(64, 66, 30, 30, 8); g.fill();
+  g.fillStyle = '#16120e'; g.font = `500 17px ${F.sans}`; g.textAlign = 'center'; g.fillText('B', 79, 87); g.textAlign = 'left';
+  g.fillStyle = MUTED; g.font = `400 20px ${F.sans}`; g.fillText('termodinamică · motoare termice', 106, 88);
+  g.fillStyle = INK; g.font = `400 66px ${F.serif}`; g.fillText('Motorul Otto', 62, 160);
+  g.font = `italic 400 30px ${F.serif}`; g.fillStyle = MUTED; g.fillText('în patru timpi', 64, 198);
+  // lista timpilor
+  const si = Math.floor(c / 180), sp = (c % 180) / 180;
+  g.globalAlpha = a2;
+  STROKES.forEach(([name, , seg], i) => {
+    const y = 300 + i * 50, on = i === si;
+    g.fillStyle = on ? INK : DIM; g.font = `400 16px ${F.mono}`; g.fillText(String(i + 1), 66, y);
+    g.font = `${on ? 500 : 400} 23px ${F.sans}`; g.fillText(name, 96, y);
+    g.fillStyle = 'rgba(236,232,225,0.12)'; g.fillRect(96, y + 12, 300, 2);
+    if (on) { g.fillStyle = i === 2 ? HEAT : i === 0 || i === 1 ? COOL : '#a69c92'; g.fillRect(96, y + 12, 300 * sp, 2); }
+  });
+  // explicația timpului curent (apare lin la fiecare schimbare)
+  g.globalAlpha = a2 * ease(sp * 6) * (1 - ease((sp - 0.94) * 16));
+  g.fillStyle = HEAT; g.font = `400 15px ${F.mono}`; g.fillText(STROKES[si][2], 66, 522);
+  g.fillStyle = INK; g.font = `400 21px ${F.sans}`; wrap(STROKES[si][1], 66, 556, 330, 30);
+  // unghiul arborelui
+  g.globalAlpha = a2; g.fillStyle = MUTED; g.font = `400 16px ${F.mono}`; g.textAlign = 'right';
+  g.fillText(`θ = ${String(Math.floor(c)).padStart(3, ' ')}°`, 1016, 88);
+  g.fillText(`ε = ${EPS}   γ = 1,4`, 1016, 114); g.textAlign = 'left';
+
+  // etichete lângă piese (proiectate din 3D)
+  const tag = (pos, text, alpha, dx, dy) => {
+    if (alpha <= 0.01) return;
+    const v = pos.clone().project(cam), x = (v.x + 1) / 2 * S + 70, y = (1 - v.y) / 2 * S + 10;   // același decalaj ca setViewOffset
+    g.globalAlpha = alpha; g.strokeStyle = MUTED; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.lineTo(x + dx + Math.sign(dx) * 18, y + dy); g.stroke();
+    g.fillStyle = INK; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill();
+    g.font = `400 17px ${F.sans}`; g.textAlign = dx < 0 ? 'right' : 'left'; g.fillText(text, x + dx + Math.sign(dx) * 24, y + dy + 6); g.textAlign = 'left';
+  };
+  const win = (a, b) => ease((c - a) / 14) * (1 - ease((c - b + 14) / 14));
+  tag(new THREE.Vector3(-0.3, headY - 0.06, 0), 'supapa de admisie', a2 * win(0, 180), -150, 0);
+  tag(new THREE.Vector3(0.3, headY - 0.06, 0), 'supapa de evacuare', a2 * win(540, 720), 80, 0);
+  tag(new THREE.Vector3(0, headY + 0.42, 0), 'bujia', a2 * win(345, 420), 110, -30);
+  tag(new THREE.Vector3(0, pinY(rad(c)) + 0.45, 0.62), 'pistonul', a2 * win(190, 330) * (t < 7 ? 1 : 0), -110, 30);
+
+  // diagrama p–V
+  g.globalAlpha = a3;
+  const P = st => [vx(st[0]), py_(st[1])];
+  const pts = { 0: [Vc, p0], 1: [Vmax, p0], 2: [Vc, p2], 3: [Vc, p3], 4: [Vmax, p4] };
+  g.strokeStyle = 'rgba(236,232,225,0.35)'; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(PV.x, PV.y); g.lineTo(PV.x, PV.y + PV.h); g.lineTo(PV.x + PV.w + 14, PV.y + PV.h); g.stroke();
+  g.beginPath(); g.moveTo(PV.x - 5, PV.y + 8); g.lineTo(PV.x, PV.y); g.lineTo(PV.x + 5, PV.y + 8); g.moveTo(PV.x + PV.w + 6, PV.y + PV.h - 5); g.lineTo(PV.x + PV.w + 14, PV.y + PV.h); g.lineTo(PV.x + PV.w + 6, PV.y + PV.h + 5); g.stroke();
+  g.fillStyle = MUTED; g.font = `italic 400 24px ${F.serif}`; g.fillText('p', PV.x - 26, PV.y + 14); g.fillText('V', PV.x + PV.w + 4, PV.y + PV.h + 26);
+  // ghidaje punctate
+  g.setLineDash([3, 5]); g.strokeStyle = 'rgba(242,166,90,0.45)';
+  for (const k of [2, 3, 4]) { const [x, y] = P(pts[k]); g.beginPath(); g.moveTo(x, y); g.lineTo(PV.x, y); g.moveTo(x, y); g.lineTo(x, PV.y + PV.h); g.stroke(); }
+  g.setLineDash([]);
+  // aria = lucrul mecanic (după primul ciclu complet)
+  const aL = ease((t - 6.2) / 1.2) * a3;
+  if (aL > 0) {
+    g.globalAlpha = aL; g.fillStyle = 'rgba(242,166,90,0.14)';
+    line(pathPts.slice(90, 271)); g.closePath(); g.fill();
+    g.fillStyle = HEAT; g.font = `italic 400 22px ${F.serif}`; g.fillText('L = aria', vx(Vc + 0.18), py_(p3 * 0.42)); g.globalAlpha = a3;
+  }
+  g.strokeStyle = 'rgba(236,232,225,0.28)'; g.lineWidth = 1.5; line(pathPts); g.closePath(); g.stroke();
+  const n = Math.max(1, Math.floor(c / 2));
+  g.strokeStyle = HEAT; g.lineWidth = 2.2; line([...pathPts.slice(0, n + 1), [vx(vol(c)), py_(pres(c))]]); g.stroke();
+  g.font = `400 14px ${F.mono}`;
+  for (const k of [0, 1, 2, 3, 4]) { const [x, y] = P(pts[k]); g.fillStyle = INK; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill(); g.fillStyle = MUTED; g.fillText(k, x + (k === 0 || k === 2 || k === 3 ? -14 : 7), y + (k === 0 ? -6 : k === 1 ? -8 : k === 3 ? 4 : 4)); }
+  g.fillStyle = HEAT; g.font = `italic 400 20px ${F.serif}`;
+  { const [x, y] = P([Vc, (p2 + p3) / 2]); g.fillText('Q₁', x + 10, y + 6); }
+  { const [x, y] = P([Vmax, p4 * 0.6]); g.fillStyle = '#a7b9d6'; g.fillText('Q₂', x + 8, y - 4); }
+  { const [x, y] = [vx(vol(c)), py_(pres(c))]; g.fillStyle = 'rgba(242,166,90,0.25)'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.fillStyle = '#ffe2bf'; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); }
+
+  // randamentul
+  if (a4 > 0) {
+    g.globalAlpha = a4; const x = 64, y = 930;
+    g.fillStyle = MUTED; g.font = `400 18px ${F.sans}`; g.fillText('randamentul ciclului Otto', x, y - 64);
+    g.fillStyle = INK; g.font = `italic 400 40px ${F.serif}`; g.fillText('η = 1 −', x, y);
+    let fx = x + g.measureText('η = 1 −').width + 14;
+    g.fillText('1', fx + 22, y - 18); g.fillRect(fx, y - 11, 64, 1.5);
+    g.fillText('ε', fx + 10, y + 26); g.font = `italic 400 24px ${F.serif}`; g.fillText('γ−1', fx + 30, y + 10);
+    fx += 84; g.fillStyle = HEAT; g.font = `400 34px ${F.serif}`; g.fillText('= 1 − 8', fx, y);
+    fx += g.measureText('= 1 − 8').width + 2; g.font = `400 22px ${F.serif}`; g.fillText('−0,4', fx, y - 16);
+    fx += g.measureText('−0,4').width + 8; g.font = `400 34px ${F.serif}`; g.fillText(`≈ ${Math.round(ETA * 100)} %`, fx, y);
+  }
+  // intrare / ieșire din negru
+  g.globalAlpha = 1 - ease(t / 0.9) + ease((t - DUR + 1.1) / 1.0);
+  g.fillStyle = '#0b0b0c'; g.fillRect(0, 0, S, S); g.globalAlpha = 1;
+}
+
+function frame(t) { const c = setScene(t); renderer.render(scene, camera); overlay(t, c, camera); }
+
+window.__state = 'loading';
+try {
+  await Promise.all([`400 66px ${F.serif}`, `italic 400 30px ${F.serif}`, `400 20px ${F.sans}`, `500 20px ${F.sans}`, `400 16px ${F.mono}`].map(f => document.fonts.load(f)));
+  if (location.hash === '#sheet') {
+    const times = [0.9, 2.2, 4.1, 5.4, 9.6, 13.5, 17.2, 21.4], cell = 540, sheet = document.createElement('canvas');
+    sheet.width = cell * 4; sheet.height = cell * 2; const sg = sheet.getContext('2d');
+    times.forEach((t, i) => { frame(t); sg.drawImage(out, (i % 4) * cell, Math.floor(i / 4) * cell, cell, cell); });
+    window.__b64 = sheet.toDataURL('image/png').split(',')[1];
+  } else {
+    const target = new ArrayBufferTarget();
+    const muxer = new Muxer({ target, video: { codec: 'avc', width: S, height: S }, fastStart: 'in-memory' });
+    const enc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: e => { console.log('enc', e.message); window.__state = 'error'; } });
+    enc.configure({ codec: 'avc1.640028', width: S, height: S, bitrate: 10e6, framerate: FPS });
+    const N = DUR * FPS;
+    for (let i = 0; i < N; i++) {
+      frame(i / FPS);
+      const vf = new VideoFrame(out, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+      enc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
+      while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 5));
+      if (i % 60 === 0) console.log('frame', i, '/', N);
+    }
+    await enc.flush(); muxer.finalize();
+    const blob = new Blob([target.buffer]);
+    window.__b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result.split(',')[1]); fr.readAsDataURL(blob); });
+  }
+  window.__state = 'done';
+} catch (e) { console.log('ERR', e.stack); window.__state = 'error'; }
+</script>
+</body></html>

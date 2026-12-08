@@ -100,6 +100,7 @@ function block(b) {
     case 'note': return `<aside class="note"><span>Atenție</span><p>${b.html}</p></aside>`;
     case 'list': return `<ul class="list">${b.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
     case 'f': return `<div class="formulas" data-stagger>${b.items.map(([n, f]) => `<div class="formula"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>`;
+    case 'engine': return `<figure class="engine" data-engine aria-label="Motor cu piston animat, cu diagrama p–V a ciclului"></figure>`;
     case 'table': return `${b.title ? `<p class="t-title">${b.title}</p>` : ''}<div class="tablewrap${b.key ? ' key' : ''}"><table><thead><tr>${b.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
       b.rows.map(r => `<tr>${r.map((c, i) => `<td>${i === 0 || b.plain ? c : tex((b.key ? '\\displaystyle ' : '') + c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
@@ -272,6 +273,8 @@ function lessonView(c, l) {
     targets.forEach((el, i) => { if (!el) return; const b = el.getBoundingClientRect(); items[i].classList.toggle('seen', b.top < innerHeight * 0.75); items[i].classList.toggle('now', b.top < innerHeight * 0.75 && b.bottom > innerHeight * 0.2); });
   });
   app.querySelectorAll('[data-next]').forEach(n => n.addEventListener('click', () => markRead(c, l)));
+  const eng = app.querySelector('[data-engine]');
+  if (eng) import('./engine.js').then(m => cleanup.push(m.mount(eng)));
   if (qs.length) runQuiz(app.querySelector('.mini'), { id: `l-${c.id}-${l.id}`, quiz: qs, ordered: true }, { inline: true, onDone: () => markRead(c, l) });
 }
 

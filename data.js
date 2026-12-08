@@ -342,6 +342,8 @@ export const CHAPTERS = [
             ['Otto', '2 adiabate + 2 izocore', 'aprindere prin scânteie (benzină)'],
             ['Diesel', '2 adiabate + 1 izobară + 1 izocoră', 'aprindere prin compresie (motorină)'],
           ], plain: true },
+          { t: 'p', html: 'Cum funcționează, pas cu pas. Urmărește pistonul și punctul de pe diagramă. Poți opri animația, poți trage de unghiul θ sau poți roti motorul cu mouse-ul.' },
+          { t: 'engine' },
           { t: 'list', items: [
             '<b>Timpul 1, aspirația:</b> A→1, izobară.',
             '<b>Timpul 2, compresia:</b> 1→2, adiabatică. Gazul primește lucru mecanic.',
