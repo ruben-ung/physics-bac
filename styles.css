@@ -314,14 +314,14 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
   border: 0; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 16px;
   transition: box-shadow 0.2s, background-color 0.2s, transform 0.15s var(--ease);
 }
-.opt > span { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--bg); font: 500 13px var(--mono); color: var(--muted); }
+.opt > span:first-child { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--bg); font: 500 13px var(--mono); color: var(--muted); }
 .opt:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--line-2); background: var(--surface-2); transform: translateY(-1px); }
 .opt:not(:disabled):active { transform: scale(0.99); }
 .opt:disabled { cursor: default; opacity: 0.55; }
 .opt.right { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--good); background: rgba(127, 209, 139, 0.08); }
-.opt.right > span { background: var(--good); color: #0d1a10; }
+.opt.right > span:first-child { background: var(--good); color: #0d1a10; }
 .opt.wrong { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--bad); background: rgba(240, 122, 106, 0.08); }
-.opt.wrong > span { background: var(--bad); color: #1a0d0b; }
+.opt.wrong > span:first-child { background: var(--bad); color: #1a0d0b; }
 .why { margin-top: 20px; padding: 18px 20px; border-radius: var(--radius); background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line); animation: enter 0.4s var(--ease) both; }
 .why p { margin: 0 0 16px; color: var(--ink-2); }
 .result { text-align: center; padding: 40px 0; }
@@ -715,3 +715,7 @@ section.route { padding: clamp(64px, 9vw, 120px) var(--gutter) 0; }
 .art .vtx { fill: var(--heat); }
 .art .vn { font: 500 12px var(--mono); fill: var(--ink-2); }
 .art .arc { opacity: 0.8; stroke-width: 1.4; }
+
+/* linia traseului trece pe sub cercurile cu litere, nu peste ele */
+.path::before, .path::after { z-index: 0; top: 44px; } /* pornește de sub primul cerc */
+.node { z-index: 1; }
