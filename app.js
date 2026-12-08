@@ -1,7 +1,22 @@
 import { CHAPTERS, CONSTANTS } from './data.js';
+import { BAC } from './bac.js';
 
 const app = document.getElementById('app');
 const byId = Object.fromEntries(CHAPTERS.map(c => [c.id, c]));
+const MIX_SIZE = 20;
+const SESSIONS = ['Simulare', 'Model', 'Iunie', 'August'];
+const bacName = m => `${m.session} ${m.year} · ${byId[m.ch].short}`;
+// Testele: câte unul pe capitol, unul amestecat (din tot, inclusiv modelele de bac) și câte unul pe fiecare model de bac.
+function testById(id) {
+  if (byId[id]) return { ...byId[id], quiz: byId[id].quiz.map(q => ({ ...q, ch: id })) };
+  if (id === 'mix') {
+    const all = [...CHAPTERS.flatMap(c => c.quiz.map(q => ({ ...q, ch: c.id }))), ...BAC.flatMap(m => m.quiz.map(q => ({ ...q, ch: m.ch, src: bacName(m) })))];
+    return { id, short: 'Toate capitolele', accent: 'heat', mixed: true, quiz: shuffle(all).slice(0, MIX_SIZE) };
+  }
+  const m = BAC[+id.replace(/^bac-/, '')];
+  if (id.startsWith('bac-') && m) return { id, short: bacName(m), accent: byId[m.ch].accent, back: '#/bac', quiz: m.quiz.map(q => ({ ...q, ch: m.ch })) };
+}
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 let cleanup = [];
 
 // Progres salvat local; poate lipsi (mod privat), deci totul e în try/catch.
@@ -138,7 +153,14 @@ function tests() {
     <p class="eyebrow">Teste</p><h1>Verifică-te înainte de examen</h1>
     <p class="lede">Itemi tip subiectul I, cu explicație după fiecare răspuns. Ordinea se amestecă la fiecare încercare.</p>
   </div></section>
-  <div class="wrap cards tests">${CHAPTERS.map(c => `
+  <div class="wrap cards tests">
+    <a class="card mix" href="#/teste/mix">
+      <div class="card-top"><span class="tag">∑</span><span class="meta">${MIX_SIZE} întrebări la întâmplare</span></div>
+      <h3>Test amestecat: toate capitolele</h3>
+      <p>Întrebări din termodinamică și curent continuu${BAC.length ? ', plus din modelele de bac' : ''}, amestecate ca la examen.</p>
+      <div class="score-bar"><i style="--v:${best.mix != null ? best.mix / MIX_SIZE : 0}"></i></div>
+      <div class="card-foot"><span>${best.mix != null ? `Cel mai bun: <b>${best.mix}/${MIX_SIZE}</b>` : 'Nerezolvat'}</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></div>
+    </a>${CHAPTERS.map(c => `
     <a class="card ch-${c.accent}" href="#/teste/${c.id}">
       <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${c.quiz.length} întrebări</span></div>
       <h3>${c.short}</h3>
@@ -148,7 +170,7 @@ function tests() {
 }
 
 function quiz(c) {
-  const qs = c.quiz.map((q, i) => ({ ...q, i })).sort(() => Math.random() - 0.5);
+  const qs = shuffle(c.quiz);
   let idx = 0, score = 0;
   const draw = () => {
     if (idx === qs.length) {
@@ -158,14 +180,15 @@ function quiz(c) {
       app.querySelector('.quiz').innerHTML = `
         <div class="result"><p class="eyebrow">Rezultat</p><p class="big">${score}<span>/${qs.length}</span></p>
         <p>${pct >= 90 ? 'Excelent. Ești pregătit pentru subiectul I.' : pct >= 60 ? 'Bine. Recitește explicațiile la care ai greșit.' : 'Mai treci o dată prin lecții, apoi reia testul.'}</p>
-        <div class="actions"><button class="btn primary" id="again">Reia testul</button><a class="btn ghost" href="#/${c.id}">Înapoi la lecții</a></div></div>`;
-      app.querySelector('#again').onclick = () => quiz(c);
+        <div class="actions"><button class="btn primary" id="again">${c.mixed ? 'Alt set de întrebări' : 'Reia testul'}</button><a class="btn ghost" href="${byId[c.id] ? '#/' + c.id : c.back || '#/teste'}">${byId[c.id] ? 'Înapoi la lecții' : 'Înapoi'}</a></div></div>`;
+      app.querySelector('#again').onclick = () => quiz(testById(c.id));
       return;
     }
     const q = qs[idx];
     app.querySelector('.quiz').innerHTML = `
       <div class="q-top"><span>Întrebarea ${idx + 1} din ${qs.length}</span><span>Scor ${score}</span></div>
       <div class="q-bar"><i style="--v:${idx / qs.length}"></i></div>
+      ${c.mixed ? `<p class="q-src ch-${byId[q.ch].accent}"><span class="tag">${byId[q.ch].tag}</span>${q.src || byId[q.ch].short}</p>` : ''}
       <h2 class="q">${q.q}</h2>
       <div class="opts">${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span>${o}</button>`).join('')}</div>
       <div class="why" hidden></div>`;
@@ -179,9 +202,35 @@ function quiz(c) {
       math(why); const n = why.querySelector('#next'); n.focus(); n.onclick = () => { idx++; draw(); };
     }));
   };
-  app.innerHTML = `<section class="ch-head ch-${c.accent} slim" data-enter><div class="wrap"><a class="crumb" href="#/teste">← Teste</a><h1>Test: ${c.short}</h1></div></section>
+  app.innerHTML = `<section class="ch-head ch-${c.accent} slim" data-enter><div class="wrap"><a class="crumb" href="${c.back || '#/teste'}">← ${c.back ? 'Modele bac' : 'Teste'}</a><h1>Test: ${c.short}</h1></div></section>
     <div class="wrap"><div class="quiz ch-${c.accent}" aria-live="polite"></div></div>`;
   draw();
+}
+
+function bac() {
+  const best = store.get('best', {});
+  const years = [...new Set(BAC.map(m => m.year))].sort((a, b) => b - a);
+  const card = m => {
+    const i = BAC.indexOf(m), c = byId[m.ch];
+    return `<article class="card bac-card ch-${c.accent}">
+      <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${m.session}</span></div>
+      <h3>${c.short}</h3>
+      ${m.quiz.length ? `<a class="btn primary" href="#/teste/bac-${i}">Subiectul I ca quiz · ${m.quiz.length} itemi <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>` : ''}
+      ${m.problems.map(p => `<details class="problem"><summary><span>${p.title}</span></summary><p class="stmt">${p.statement}</p><div class="sol"><span>Barem</span><p>${p.solution}</p></div></details>`).join('')}
+      <div class="card-foot"><span>${best['bac-' + i] != null ? `Cel mai bun: <b>${best['bac-' + i]}/${m.quiz.length}</b>` : 'Nerezolvat'}</span></div>
+    </article>`;
+  };
+  app.innerHTML = `
+  <section class="ch-head" data-enter><div class="wrap">
+    <p class="eyebrow">Modele de bac</p><h1>Subiectele din anii trecuți</h1>
+    <p class="lede">Subiectele oficiale de la probele B (termodinamică) și C (curent continuu), cu barem. Subiectul I se rezolvă ca quiz, iar subiectele II și III ca probleme cu rezolvare.</p>
+    ${years.length ? `<nav class="years" aria-label="Ani">${years.map(y => `<a href="#/bac/${y}">${y}</a>`).join('')}</nav>` : ''}
+  </div></section>
+  <div class="wrap sheet">${years.length ? years.map(y => `
+    <section class="year" id="${y}"><h2>${y}</h2>
+      <div class="cards">${BAC.filter(m => m.year === y).sort((a, b) => SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session) || a.ch.localeCompare(b.ch)).map(card).join('')}</div>
+    </section>`).join('') : '<p class="empty">Subiectele se adaugă în curând. Până atunci, încearcă testul amestecat din rubrica Teste.</p>'}</div>`;
+  math(app);
 }
 
 function formulas() {
@@ -211,15 +260,16 @@ function formulas() {
 function route() {
   cleanup.forEach(f => f?.()); cleanup = [];
   const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  if (!byId[a]) app.dataset.view = '';
   document.querySelectorAll('[data-nav]').forEach(n => n.toggleAttribute('aria-current', n.dataset.nav === a || (a === 'teste' && n.dataset.nav === 'teste')));
   if (a === 'formule') formulas();
-  else if (a === 'teste') byId[b] ? quiz(byId[b]) : tests();
+  else if (a === 'bac') { bac(); if (b) { requestAnimationFrame(() => document.getElementById(b)?.scrollIntoView()); return; } }
+  else if (a === 'teste') { const t = b && testById(b); t ? quiz(t) : tests(); }
   else if (byId[a]) {
     if (app.dataset.view !== a) chapter(byId[a]);
     app.dataset.view = a;
     if (b) { requestAnimationFrame(() => document.getElementById(b)?.scrollIntoView()); return; }
   } else home();
-  if (!byId[a]) app.dataset.view = '';
   scrollTo(0, 0);
 }
 // Navigarea în același capitol nu redesenează pagina, doar derulează.
