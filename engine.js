@@ -85,14 +85,12 @@ function cycle(k) {
     q1: k.rho ? [Vc, p2, -4, -12] : [Vc, (p2 + p3) / 2, 8, 4], q2: [Vmax, p4, -20, -18], la: [Vc + 0.22, p2 * 0.45] };
 }
 
-// opts.bare: doar obiectul 3D, atârnat de două fire (pentru pagina de start), fără panouri și controale
-export function mount(root, opts = {}) {
+export function mount(root) {
   if (!root) return;
-  const bare = !!opts.bare;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let kind = 'otto', K = KINDS[kind], C = cycle(K), c = reduce ? 372 : 0, playing = !reduce, scrubbing = false;
 
-  root.innerHTML = bare ? '<div class="eng-stage"><canvas aria-hidden="true"></canvas></div>' : `
+  root.innerHTML = `
     <div class="eng-stage">
       <canvas aria-hidden="true"></canvas>
       <p class="eng-load">se încarcă motorul…</p>
@@ -125,7 +123,6 @@ export function mount(root, opts = {}) {
   // ---------- diagrama p–V (SVG) ----------
   let X, Y, cycPts;
   function drawStatic() {
-    if (bare) return;
     const vmin = C.Vc * 0.4, vmax = C.Vmax * 1.08, pm = C.p3 * 1.08;
     X = V => 36 + (V - vmin) / (vmax - vmin) * 244; Y = p => 183 - p / pm * 166;
     cycPts = Array.from({ length: C.P / 2 + 1 }, (_, i) => [X(C.vol(i * 2)), Y(C.pres(i * 2))]);
@@ -145,7 +142,6 @@ export function mount(root, opts = {}) {
   }
   let lastStroke = -1;
   function drawUI() {
-    if (bare) return;
     const [si, sp] = C.stage(c);
     if (si !== lastStroke) {
       lastStroke = si; tags.plug.textContent = K.carnot ? K.contact[si] : K.plug;
@@ -161,14 +157,14 @@ export function mount(root, opts = {}) {
   }
 
   // ---------- controale ----------
-  if (!bare) root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  root.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
     root.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-checked', x === b));
     kind = b.dataset.v; K = KINDS[kind]; C = cycle(K); drawStatic(); layout?.(); c = 0; frame();
   }));
   const setPlay = v => { playing = v; play.textContent = v ? 'Pauză' : 'Pornește'; play.setAttribute('aria-label', v ? 'Pauză' : 'Pornește animația'); if (v) start(); };
-  play?.addEventListener('click', () => setPlay(!playing));
-  slider?.addEventListener('input', () => { scrubbing = true; if (playing) setPlay(false); c = +slider.value; frame(); });
-  slider?.addEventListener('change', () => { scrubbing = false; });
+  play.addEventListener('click', () => setPlay(!playing));
+  slider.addEventListener('input', () => { scrubbing = true; if (playing) setPlay(false); c = +slider.value; frame(); });
+  slider.addEventListener('change', () => { scrubbing = false; });
 
   drawStatic(); drawUI();
 
@@ -187,7 +183,7 @@ export function mount(root, opts = {}) {
 
   let placeTags = () => {};
   async function init() {
-    try { THREE = await import(THREE_URL); } catch { const ld = $('.eng-load'); if (ld) ld.textContent = 'Scena 3D are nevoie de internet la prima deschidere.'; return; }
+    try { THREE = await import(THREE_URL); } catch { $('.eng-load').textContent = 'Scena 3D are nevoie de internet la prima deschidere.'; return; }
     if (dead) return;
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -276,21 +272,19 @@ export function mount(root, opts = {}) {
     const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1, 64), gasMat); scene.add(gas);
     const cBlue = col('#5d8fe0'), cBlue2 = col('#9cc0ff'), cAir = col('#8f9cad'), cAirHot = col('#e0a070'), cFlame = col('#ffcf8a'), cHot = col('#ff7a2a'), cSmoke = col('#6d655e');
 
-    // firele de care atârnă motorul pe pagina de start
-    const cords = [-0.45, 0.45].map(x => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 14, 6), new THREE.MeshBasicMaterial({ color: 0x8c7d6c })); m.position.x = x; m.visible = bare; scene.add(m); return m; });
     let headY = 0;
     layout = () => {
       headY = r + l + 0.45 + C.Vc;                              // volumul mort = arie × Vc
       liner.scale.y = headY - linerBot; liner.position.y = (headY + linerBot) / 2;
       head.position.y = headY + 0.11; plug.position.y = injector.position.y = headY + 0.22;
       plug.visible = !K.rho && !K.carnot; injector.visible = !!K.rho; reservoir.visible = !!K.carnot;
-      valves.forEach(v => v.visible = !K.carnot); cords.forEach(m => m.position.y = headY + 0.22 + 7); reservoir.position.y = headY + 0.33;
+      valves.forEach(v => v.visible = !K.carnot); reservoir.position.y = headY + 0.33;
       spark.position.set(0, headY - 0.04, 0); spray.position.set(0, headY - 0.01, 0);
     };
     layout();
 
     camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-    const target = new THREE.Vector3(0, bare ? 0.75 : 1.08, 0);          // pe pagina de start, motorul stă mai sus, deasupra titlului
+    const target = new THREE.Vector3(0, 1.08, 0);
     setScene = () => {
       const th = rad(c), yp = pinY(th);
       crank.rotation.z = -th;
@@ -330,14 +324,13 @@ export function mount(root, opts = {}) {
       cam();
     };
     function cam() {
-      const az = userAz + (reduce ? 0 : 0.3 * Math.sin(t * 0.3)), el = 0.2, D = bare ? (camera.aspect < 0.8 ? 16 : 13) : 10.6;   // pe telefon, mai departe: lasă loc indexului de sus
+      const az = userAz + (reduce ? 0 : 0.3 * Math.sin(t * 0.3)), el = 0.2, D = 10.6;
       camera.position.set(D * Math.sin(az) * Math.cos(el), target.y + D * Math.sin(el), D * Math.cos(az) * Math.cos(el));
       camera.lookAt(target);
     }
     // etichete HTML lângă piese, vizibile doar când piesa „lucrează”
     const v3 = new THREE.Vector3();
     placeTags = () => {
-      if (bare) return;
       const w = stage.clientWidth, h = stage.clientHeight;
       const win = (a, b) => ease((c - a) / 14) * (1 - ease((c - b + 14) / 14));
       const put = (el, x, y, z, a, side) => {
@@ -354,8 +347,8 @@ export function mount(root, opts = {}) {
 
     const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); frame(); };
     ro = new ResizeObserver(fit); ro.observe(stage);
-    if (!bare) canvas.addEventListener('pointerdown', onDown);
-    $('.eng-load')?.remove();
+    canvas.addEventListener('pointerdown', onDown);
+    $('.eng-load').remove();
     stage.classList.add('ready');
     fit(); start();
   }
