@@ -1,4 +1,4 @@
-import { CHAPTERS, CONSTANTS } from './data.js';
+import { CHAPTERS, CONSTANTS, UNITS } from './data.js';
 import { BAC } from './bac.js';
 
 const app = document.getElementById('app');
@@ -443,7 +443,7 @@ function formulas(c) {
     <nav class="tabs" aria-label="Capitol">${CHAPTERS.map(x => `<a class="ch-${x.accent}" href="#/formule/${x.id}"${x === c ? ' aria-current="page"' : ''}><span class="tag">${x.tag}</span>${x.short}</a>`).join('')}</nav>
     <label class="search"><span class="sr">Caută o formulă</span><input id="q" type="search" placeholder="Caută în ${c.short.toLowerCase()}…" autocomplete="off"></label>
   </div></section>
-  <div class="wrap sheet ch-${c.accent}">${keyTables.map(({ l, b }) => `<section class="fgroup key-table" data-s="${esc((b.title + ' ' + b.rows.map(r => r[0]).join(' ')).toLowerCase())}">${block(b)}<p class="small"><a href="#/${c.id}/${l.id}">Din lecția „${l.title}” →</a></p></section>`).join('')}${groups.map(g => `
+  <div class="wrap sheet ch-${c.accent}">${UNITS[c.id] ? `<section class="fgroup key-table units" data-s="${esc(UNITS[c.id].map(r => r[0]).join(' ').toLowerCase())}">${block({ t: 'table', title: 'Mărimile fizice și unitățile lor în SI', head: ['Mărime', 'Simbol', 'Unitate SI'], rows: UNITS[c.id] })}</section>` : ''}${keyTables.map(({ l, b }) => `<section class="fgroup key-table" data-s="${esc((b.title + ' ' + b.rows.map(r => r[0]).join(' ')).toLowerCase())}">${block(b)}<p class="small"><a href="#/${c.id}/${l.id}">Din lecția „${l.title}” →</a></p></section>`).join('')}${groups.map(g => `
     <section class="fgroup"><h2><a href="#/${c.id}/${g.l.id}">${g.l.title} <small>→ lecția</small></a></h2>
       <div class="formulas" data-stagger>${g.items.map(([n, f]) => `<div class="formula" data-s="${esc(n.toLowerCase())}"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>
     </section>`).join('')}<p class="empty" hidden>Nicio formulă găsită în acest capitol.</p></div>`;
