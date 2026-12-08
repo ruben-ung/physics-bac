@@ -94,12 +94,29 @@ function enter() {
 }
 
 /* ---------- blocuri de lecție ---------- */
-function block(b) {
+// Unitatea SI a mărimii din stânga formulei, luată din tabelul de unități al capitolului.
+// Un simbol cu două sensuri în același capitol (ex. i: unghi sau interfranjă) nu primește unitate.
+const UNIT_MAP = Object.fromEntries(Object.entries(UNITS).map(([ch, rows]) => {
+  const m = {};
+  rows.forEach(([, syms, unit]) => syms.split(/,\\ /).forEach(s => { s = s.split('=')[0].trim(); m[s] = s in m && m[s] !== unit ? null : unit; }));
+  return [ch, m];
+}));
+function unitOf(ch, f) {
+  const m = UNIT_MAP[ch];
+  if (!m || /_\{SI\}/.test(f) || !f.includes('=')) return '';
+  const lhs = f.split('=')[0].trim();
+  if (!/^(\\Delta\s*)?(\\[a-zA-Z]+|[A-Za-z])(_\{[^}]*\}|_\\?[A-Za-z0-9]+)?$/.test(lhs)) return '';   // o singură mărime, nu produse sau sume
+  const base = lhs.replace(/^\\Delta\s*/, ''), bare = base.replace(/_\{?[^}]*\}?$/, '');
+  const unit = base in m ? m[base] : m[bare];
+  return unit ? `\\left[${lhs}\\right]_{SI} = ${unit.split(/\s*=\s*|,\\ /)[0]}` : '';
+}
+
+function block(b, ch) {
   switch (b.t) {
     case 'p': return `<p>${b.html}</p>`;
     case 'note': return `<aside class="note"><span>Atenție</span><p>${b.html}</p></aside>`;
     case 'list': return `<ul class="list">${b.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
-    case 'f': return `<div class="formulas" data-stagger>${b.items.map(([n, f]) => `<div class="formula"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>`;
+    case 'f': return `<div class="formulas" data-stagger>${b.items.map(([n, f]) => { const u = unitOf(ch, f); return `<div class="formula"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span>${u ? `<span class="funit">${tex(u)}</span>` : ''}</div>`; }).join('')}</div>`;
     case 'engine': return `<figure class="engine" data-engine aria-label="Motor cu piston animat, cu diagrama p–V a ciclului"></figure>`;
     case 'table': return `${b.title ? `<p class="t-title">${b.title}</p>` : ''}<div class="tablewrap${b.key ? ' key' : ''}"><table><thead><tr>${b.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
       b.rows.map(r => `<tr>${r.map((c, i) => `<td>${i === 0 || b.plain ? c : tex((b.key ? '\\displaystyle ' : '') + c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -237,7 +254,7 @@ function lessonView(c, l) {
   <div class="wrap ch-${c.accent} lesson-wrap">
     <article class="lesson-page">
       <h1>${l.title}</h1>
-      ${l.blocks.map(block).join('')}
+      ${l.blocks.map(b => block(b, c.id)).join('')}
       ${qs.length ? `<section class="check" aria-labelledby="chk-h"><div class="check-head"><h2 id="chk-h">Verifică-te: ${plural(qs.length, 'întrebare', 'întrebări')}</h2></div><div class="mini" aria-live="polite"></div></section>` : ''}
       ${pager(c, l.id)}
     </article>
@@ -445,7 +462,7 @@ function formulas(c) {
   </div></section>
   <div class="wrap sheet ch-${c.accent}">${UNITS[c.id] ? `<section class="fgroup key-table units" data-s="${esc(UNITS[c.id].map(r => r[0]).join(' ').toLowerCase())}">${block({ t: 'table', title: 'Mărimile fizice și unitățile lor în SI', head: ['Mărime', 'Simbol', 'Unitate SI'], rows: UNITS[c.id] })}</section>` : ''}${keyTables.map(({ l, b }) => `<section class="fgroup key-table" data-s="${esc((b.title + ' ' + b.rows.map(r => r[0]).join(' ')).toLowerCase())}">${block(b)}<p class="small"><a href="#/${c.id}/${l.id}">Din lecția „${l.title}” →</a></p></section>`).join('')}${groups.map(g => `
     <section class="fgroup"><h2><a href="#/${c.id}/${g.l.id}">${g.l.title} <small>→ lecția</small></a></h2>
-      <div class="formulas" data-stagger>${g.items.map(([n, f]) => `<div class="formula" data-s="${esc(n.toLowerCase())}"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>
+      <div class="formulas" data-stagger>${g.items.map(([n, f]) => `<div class="formula" data-s="${esc(n.toLowerCase())}"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span>${unitOf(c.id, f) ? `<span class="funit">${tex(unitOf(c.id, f))}</span>` : ''}</div>`).join('')}</div>
     </section>`).join('')}<p class="empty" hidden>Nicio formulă găsită în acest capitol.</p></div>`;
   const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
   app.querySelector('#q').addEventListener('input', e => {
