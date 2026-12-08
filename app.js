@@ -4,18 +4,20 @@ import { BAC } from './bac.js';
 const app = document.getElementById('app');
 const byId = Object.fromEntries(CHAPTERS.map(c => [c.id, c]));
 const MIX_SIZE = 20;
-const SESSIONS = ['Simulare', 'Model', 'Iunie', 'August'];
-const bacName = m => `${m.session} ${m.year} · ${byId[m.ch].short}`;
+const sessionRank = s => (s === 'Model' ? 0 : parseInt(s.replace(/\D/g, ''), 10) || 99);
+const bacName = m => `Bac ${m.year}, ${m.session.toLowerCase()}${m.profile === 'tehnologic' ? ' (tehnologic)' : ''} · ${byId[m.ch].short}`;
 // Testele: câte unul pe capitol, unul amestecat (din tot, inclusiv modelele de bac) și câte unul pe fiecare model de bac.
 function testById(id) {
   if (byId[id]) return { ...byId[id], quiz: byId[id].quiz.map(q => ({ ...q, ch: id })) };
   if (id === 'mix') {
-    const all = [...CHAPTERS.flatMap(c => c.quiz.map(q => ({ ...q, ch: c.id }))), ...BAC.flatMap(m => m.quiz.map(q => ({ ...q, ch: m.ch, src: bacName(m) })))];
+    const all = [...CHAPTERS.flatMap(c => c.quiz.map(q => ({ ...q, ch: c.id }))), ...BAC.flatMap(m => m.quiz.map(q => bacItem(m, q)))];
     return { id, short: 'Toate capitolele', accent: 'heat', mixed: true, quiz: shuffle(all).slice(0, MIX_SIZE) };
   }
   const m = BAC[+id.replace(/^bac-/, '')];
-  if (id.startsWith('bac-') && m) return { id, short: bacName(m), accent: byId[m.ch].accent, back: '#/bac', quiz: m.quiz.map(q => ({ ...q, ch: m.ch })) };
+  if (id.startsWith('bac-') && m) return { id, short: bacName(m), accent: byId[m.ch].accent, back: '#/bac', quiz: m.quiz.map(q => ({ ...bacItem(m, q), src: undefined })) };
 }
+// Textul din PDF-uri e simplu (fără HTML), deci se escapează; lecțiile proprii conțin HTML intenționat.
+const bacItem = (m, q) => ({ ...q, q: esc(q.q), o: q.o.map(esc), ch: m.ch, src: bacName(m) });
 function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 let cleanup = [];
 
@@ -198,7 +200,7 @@ function quiz(c) {
       box.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (+x.dataset.i === q.a) x.classList.add('right'); });
       if (!ok) b.classList.add('wrong');
       const why = box.querySelector('.why'); why.hidden = false;
-      why.innerHTML = `<p><b>${ok ? 'Corect.' : 'Greșit.'}</b> ${q.why}</p><button class="btn primary" id="next">${idx + 1 === qs.length ? 'Vezi rezultatul' : 'Următoarea'} <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>`;
+      why.innerHTML = `<p><b>${ok ? 'Corect.' : 'Greșit.'}</b> ${q.why ?? `Răspunsul corect este <b>${'abcd'[q.a]}</b>, conform baremului oficial${q.src ? ` (${q.src})` : ''}.`}</p><button class="btn primary" id="next">${idx + 1 === qs.length ? 'Vezi rezultatul' : 'Următoarea'} <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>`;
       math(why); const n = why.querySelector('#next'); n.focus(); n.onclick = () => { idx++; draw(); };
     }));
   };
@@ -210,28 +212,44 @@ function quiz(c) {
 function bac() {
   const best = store.get('best', {});
   const years = [...new Set(BAC.map(m => m.year))].sort((a, b) => b - a);
+  const problem = p => `<details class="problem"><summary><span>${p.title}</span></summary>
+    <p class="stmt">${esc(p.statement)}</p>
+    ${p.tasks.length ? `<ol class="tasks">${p.tasks.map(t => `<li>${esc(t.replace(/^[a-d]\.\s*/, ''))}</li>`).join('')}</ol>` : ''}
+    ${p.fig || p.broken ? `<p class="stmt pdf-note">${p.fig ? 'Problema are o figură' : 'Unele formule nu s-au putut copia'}: deschide subiectul în PDF.</p>` : ''}
+    ${Object.keys(p.results).length ? `<div class="sol"><span>Rezultate din barem</span>${Object.entries(p.results).map(([k, v]) => `<p><b>${k}.</b> ${esc(v.join('; '))}</p>`).join('')}</div>` : ''}
+  </details>`;
   const card = m => {
-    const i = BAC.indexOf(m), c = byId[m.ch];
-    return `<article class="card bac-card ch-${c.accent}">
-      <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${m.session}</span></div>
+    const i = BAC.indexOf(m), c = byId[m.ch], left = 5 - m.quiz.length;
+    return `<article class="card bac-card ch-${c.accent}" data-ch="${m.ch}">
+      <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${m.session}${m.profile === 'tehnologic' ? ' · tehnologic' : ''}</span></div>
       <h3>${c.short}</h3>
       ${m.quiz.length ? `<a class="btn primary" href="#/teste/bac-${i}">Subiectul I ca quiz · ${m.quiz.length} itemi <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>` : ''}
-      ${m.problems.map(p => `<details class="problem"><summary><span>${p.title}</span></summary><p class="stmt">${p.statement}</p><div class="sol"><span>Barem</span><p>${p.solution}</p></div></details>`).join('')}
-      <div class="card-foot"><span>${best['bac-' + i] != null ? `Cel mai bun: <b>${best['bac-' + i]}/${m.quiz.length}</b>` : 'Nerezolvat'}</span></div>
+      ${left > 0 ? `<p class="small">${left === 1 ? 'Un item din subiectul I are' : `${left} itemi din subiectul I au`} figură sau formule care nu se pot copia, așa că îi găsești doar în PDF.</p>` : ''}
+      ${m.problems.map(problem).join('')}
+      <div class="card-foot"><span class="pdfs"><a href="${m.pdf}" target="_blank" rel="noopener">Subiect PDF</a><a href="${m.barem}" target="_blank" rel="noopener">Barem PDF</a></span><span>${best['bac-' + i] != null ? `Scor: <b>${best['bac-' + i]}/${m.quiz.length}</b>` : ''}</span></div>
     </article>`;
   };
   app.innerHTML = `
   <section class="ch-head" data-enter><div class="wrap">
     <p class="eyebrow">Modele de bac</p><h1>Subiectele din anii trecuți</h1>
-    <p class="lede">Subiectele oficiale de la probele B (termodinamică) și C (curent continuu), cu barem. Subiectul I se rezolvă ca quiz, iar subiectele II și III ca probleme cu rezolvare.</p>
-    ${years.length ? `<nav class="years" aria-label="Ani">${years.map(y => `<a href="#/bac/${y}">${y}</a>`).join('')}</nav>` : ''}
+    <p class="lede">${BAC.length / 2} variante oficiale, din ${years.at(-1)} până în ${years[0]}, doar ariile B (termodinamică) și C (curent continuu). Subiectul I se rezolvă ca quiz, iar la subiectele II și III vezi enunțul și rezultatele din barem.</p>
+    <div class="bac-tools">
+      ${seg('Capitol', [['all', 'Ambele'], ['termo', 'B · Termodinamică'], ['curent', 'C · Curent']], 'all')}
+      <nav class="years" aria-label="Ani">${years.map(y => `<a href="#/bac/${y}">${y}</a>`).join('')}</nav>
+    </div>
   </div></section>
-  <div class="wrap sheet">${years.length ? years.map(y => `
+  <div class="wrap sheet">${years.map(y => `
     <section class="year" id="${y}"><h2>${y}</h2>
-      <div class="cards">${BAC.filter(m => m.year === y).sort((a, b) => SESSIONS.indexOf(a.session) - SESSIONS.indexOf(b.session) || a.ch.localeCompare(b.ch)).map(card).join('')}</div>
-    </section>`).join('') : '<p class="empty">Subiectele se adaugă în curând. Până atunci, încearcă testul amestecat din rubrica Teste.</p>'}</div>`;
-  math(app);
+      <div class="cards">${BAC.filter(m => m.year === y).sort((a, b) => a.profile.localeCompare(b.profile) || sessionRank(a.session) - sessionRank(b.session) || b.ch.localeCompare(a.ch)).map(card).join('')}</div>
+    </section>`).join('')}</div>`;
+  const s = app.querySelector('.seg');
+  s.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    s.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === b));
+    app.querySelectorAll('.bac-card').forEach(c => { c.hidden = b.dataset.v !== 'all' && c.dataset.ch !== b.dataset.v; });
+  }));
 }
+const seg = (name, opts, value) => `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([v, l]) =>
+  `<button type="button" role="radio" data-v="${v}" aria-checked="${v === value}">${l}</button>`).join('')}</div>`;
 
 function formulas() {
   const groups = CHAPTERS.flatMap(c => c.lessons.map(l => ({ c, l, items: l.blocks.filter(b => b.t === 'f').flatMap(b => b.items) })).filter(g => g.items.length));

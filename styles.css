@@ -340,6 +340,16 @@ input[type=range]:active::-webkit-slider-thumb { transform: scale(1.15); }
 .year { margin-bottom: 48px; scroll-margin-top: 84px; }
 .year h2 { margin-bottom: 20px; font-family: var(--mono); font-size: 28px; letter-spacing: -0.02em; }
 .bac-card .btn { align-self: flex-start; }
+.bac-card[hidden] { display: none; }
+.bac-card .small { margin: -4px 0 0; font-size: 13.5px; color: var(--muted); }
+.bac-card .tasks { margin: 0; padding: 0 20px 14px 40px; color: var(--ink-2); display: grid; gap: 6px; list-style: lower-alpha; }
+.bac-card .pdf-note { color: var(--accent); font-size: 14px; }
+.bac-card .sol p { margin: 6px 0 0; font: 400 14.5px/1.6 var(--mono); }
+.bac-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 28px; }
+.bac-tools .years { margin-top: 0; }
+.pdfs { display: flex; gap: 16px; }
+.pdfs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); text-underline-offset: 4px; text-decoration-color: var(--line-2); transition: color 0.2s, text-decoration-color 0.2s; }
+.pdfs a:hover { color: var(--ink); text-decoration-color: var(--accent); }
 .bac-card .problem { background: var(--bg); }
 .bac-card:hover { transform: none; }
 
