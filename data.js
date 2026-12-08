@@ -1,0 +1,350 @@
+// Conținutul aplicației. Lecțiile sunt liste de blocuri: p (text), f (formule), note (atenție), list.
+const r = String.raw;
+
+export const CHAPTERS = [
+  {
+    id: 'termo',
+    title: 'Elemente de termodinamică',
+    short: 'Termodinamică',
+    tag: 'B',
+    accent: 'heat',
+    blurb: 'Gazul ideal, transformările lui, principiile termodinamicii și motoarele termice.',
+    lab: 'pv',
+    labAfter: 'principiul-1',
+    lessons: [
+      {
+        id: 'notiuni',
+        title: 'Noțiuni de bază',
+        blocks: [
+          { t: 'p', html: 'Gazul este un ansamblu format dintr-un număr foarte mare de molecule. La nivel macroscopic îl descriem prin <b>parametri de stare</b>: presiune, volum, temperatură.' },
+          { t: 'f', items: [
+            ['Volum', r`1\,\text{L} = 1\,\text{dm}^3 = 10^{-3}\,\text{m}^3`],
+            ['Presiune', r`1\,\text{atm} = 101325\,\text{Pa} \approx 10^5\,\text{Pa} = 760\,\text{mmHg}`],
+            ['Temperatură', r`T(\text{K}) = t(^\circ\text{C}) + 273`],
+            ['Densitate', r`\rho = \frac{m}{V}`],
+          ]},
+          { t: 'note', html: 'Ca <b>interval</b>, ΔT (K) = Δt (°C). Condiții normale: t = 0 °C (T = 273 K) și p = 1 atm.' },
+          { t: 'p', html: 'Mărimile care țin cont că gazul e format din molecule:' },
+          { t: 'f', items: [
+            ['Cantitatea de substanță', r`\nu = \frac{m}{\mu} = \frac{N}{N_A} = \frac{V}{V_\mu}`],
+            ['Numărul lui Avogadro', r`N_A = 6{,}02 \cdot 10^{23}\,\text{mol}^{-1}`],
+            ['Concentrația de molecule', r`n = \frac{N}{V}`],
+            ['Masa unei molecule', r`m_0 = \frac{m}{N} = \frac{\mu}{N_A}`],
+            ['Volumul molar', r`V_\mu = \frac{V}{\nu},\quad V_{\mu 0} = 22{,}4\,\text{L/mol}`],
+          ]},
+          { t: 'note', html: 'V<sub>μ0</sub> = 22,4 L/mol e valabil <b>doar în condiții normale</b>.' },
+          { t: 'p', html: '<b>Amestecuri de gaze.</b> Masa molară medie se obține împărțind masa totală la numărul total de moli, sau din fracțiile molare x<sub>i</sub> = ν<sub>i</sub>/ν.' },
+          { t: 'f', items: [
+            ['Masa molară a amestecului', r`\mu = \frac{m_1 + m_2}{\nu_1 + \nu_2} = x_1\mu_1 + x_2\mu_2`],
+          ]},
+        ],
+      },
+      {
+        id: 'ecuatia-de-stare',
+        title: 'Ecuația de stare',
+        blocks: [
+          { t: 'p', html: 'Între parametrii de stare ai gazului ideal există o singură relație. Toate legile simple se deduc din ea.' },
+          { t: 'f', items: [
+            ['Ecuația de stare', r`pV = \nu R T`],
+            ['Constanta gazelor ideale', r`R = 8{,}31\ \tfrac{\text{J}}{\text{mol}\cdot\text{K}}`],
+            ['Forma cu densitatea', r`p\mu = \rho R T`],
+            ['Forma cu concentrația', r`p = n k T`],
+            ['Constanta lui Boltzmann', r`k = \frac{R}{N_A} \approx 1{,}38 \cdot 10^{-23}\ \tfrac{\text{J}}{\text{K}}`],
+          ]},
+          { t: 'note', html: 'Temperatura intră <b>mereu în kelvini</b>, volumul în m³, presiunea în Pa. Majoritatea greșelilor la bac vin din unități.' },
+        ],
+      },
+      {
+        id: 'legi',
+        title: 'Legile gazului ideal',
+        blocks: [
+          { t: 'p', html: 'Pentru o cantitate constantă de gaz (ν = const.), când un parametru rămâne fix:' },
+          { t: 'f', items: [
+            ['Izobară (p = const.)', r`\frac{V_1}{T_1} = \frac{V_2}{T_2}`],
+            ['Izocoră (V = const.)', r`\frac{p_1}{T_1} = \frac{p_2}{T_2}`],
+            ['Izotermă (T = const.)', r`p_1V_1 = p_2V_2`],
+          ]},
+          { t: 'p', html: '<b>Adiabatică</b> (Q = 0), cu exponentul adiabatic γ = C<sub>p</sub>/C<sub>V</sub>:' },
+          { t: 'f', items: [
+            ['În coordonate p–V', r`p_1V_1^{\gamma} = p_2V_2^{\gamma}`],
+            ['În coordonate T–V', r`T_1V_1^{\gamma-1} = T_2V_2^{\gamma-1}`],
+            ['În coordonate T–p', r`T_1^{\gamma}p_1^{1-\gamma} = T_2^{\gamma}p_2^{1-\gamma}`],
+          ]},
+          { t: 'p', html: '<b>Politropa</b> pV<sup>n</sup> = const. Cazul des întâlnit: p = aV (n = −1), o dreaptă prin origine în p–V. Din pV = νRT rezultă T ∝ p², adică T ∝ V².' },
+          { t: 'p', html: '<b>Grafice.</b> Izoterma e o hiperbolă în p–V. Izocora și izobara sunt drepte prin origine în p–T, respectiv V–T. Panta dreptei V–T e invers proporțională cu presiunea, deci două stări pe aceeași dreaptă prin origine au aceeași presiune. Adiabata e mai abruptă decât izoterma.' },
+          { t: 'p', html: '<b>Gaze separate de pistoane.</b>' },
+          { t: 'list', items: [
+            'Perete termoconductor: la echilibru T<sub>A</sub> = T<sub>B</sub>. Perete izolator: temperaturile pot fi diferite.',
+            'Perete fix sau piston blocat: presiunile nu au legătură între ele.',
+            'Piston orizontal mobil, fără frecări: p<sub>A</sub> = p<sub>B</sub>.',
+            r`Piston vertical de masă M și secțiune S: \(p_{jos} = p_{sus} + \frac{Mg}{S}\).`,
+          ]},
+        ],
+      },
+      {
+        id: 'principiul-1',
+        title: 'Principiul I',
+        blocks: [
+          { t: 'p', html: 'Căldura Q și lucrul mecanic L sunt <b>mărimi de proces</b>: depind de drum. Energia internă U e <b>mărime de stare</b>: depinde doar de stare.' },
+          { t: 'f', items: [
+            ['Căldura schimbată de un corp', r`Q = mc\,\Delta T = C\,\Delta T`],
+            ['Ecuația calorimetrică', r`Q_{abs} = |Q_{ced}|`],
+            ['Energia internă (gaz ideal)', r`U = \nu C_V T,\quad \Delta U = \nu C_V \Delta T`],
+            ['Principiul I', r`Q = \Delta U + L`],
+          ]},
+          { t: 'list', items: [
+            'L e aria de sub grafic, <b>doar în coordonate p–V</b>.',
+            'V crește → gazul efectuează lucru (L > 0). V scade → gazul primește lucru (L < 0).',
+            'Pe un ciclu, L e aria din interior. Sens orar: L > 0, trigonometric: L < 0.',
+            'Pe un ciclu ΔU = 0.',
+          ]},
+          { t: 'table', head: ['Transformare', 'L', 'Q', 'ΔU'], rows: [
+            ['Izobară', r`\nu R\Delta T`, r`\nu C_p\Delta T`, r`\nu C_V\Delta T`],
+            ['Izocoră', r`0`, r`\nu C_V\Delta T`, r`\nu C_V\Delta T`],
+            ['Izotermă', r`\nu RT\ln\frac{V_2}{V_1}`, r`= L`, r`0`],
+            ['Adiabatică', r`-\nu C_V\Delta T`, r`0`, r`\nu C_V\Delta T`],
+          ]},
+          { t: 'f', items: [
+            ['Lucrul adiabatic', r`L = \frac{p_1V_1 - p_2V_2}{\gamma - 1}`],
+            ['Robert-Mayer', r`C_p = C_V + R`],
+            ['Exponentul adiabatic', r`\gamma = \frac{C_p}{C_V}`],
+          ]},
+          { t: 'table', head: ['Gaz', 'C<sub>V</sub>', 'C<sub>p</sub>', 'γ'], rows: [
+            ['Monoatomic', r`\tfrac32 R`, r`\tfrac52 R`, r`\tfrac53 \approx 1{,}67`],
+            ['Biatomic', r`\tfrac52 R`, r`\tfrac72 R`, r`\tfrac75 = 1{,}4`],
+            ['Poliatomic', r`3R`, r`4R`, r`\tfrac43 \approx 1{,}33`],
+          ]},
+        ],
+      },
+      {
+        id: 'motoare',
+        title: 'Motoare termice și principiul II',
+        blocks: [
+          { t: 'p', html: 'Un motor termic transformă, ciclic, o parte din căldura primită de la sursa caldă în lucru mecanic. Restul ajunge la sursa rece.' },
+          { t: 'f', items: [
+            ['Lucrul pe ciclu', r`L = Q_p - |Q_c|`],
+            ['Randamentul', r`\eta = \frac{L}{Q_p} = 1 - \frac{|Q_c|}{Q_p}`],
+            ['Randamentul Carnot', r`\eta_C = 1 - \frac{T_{rece}}{T_{cald}}`],
+          ]},
+          { t: 'note', html: 'Randamentul Carnot e cel mai mare posibil între aceleași temperaturi extreme. Orice alt ciclu are η mai mic. Temperaturile în <b>kelvini</b>.' },
+          { t: 'p', html: '<b>Principiul al II-lea</b>, trei formulări:' },
+          { t: 'list', items: [
+            '<b>Clausius:</b> căldura nu trece spontan de la un corp mai rece la unul mai cald.',
+            '<b>Kelvin:</b> un dispozitiv ciclic nu poate transforma integral în lucru mecanic căldura luată de la o singură sursă.',
+            '<b>Carnot:</b> randamentul unei mașini reversibile depinde doar de temperaturile surselor, nu de substanța de lucru.',
+          ]},
+          { t: 'table', head: ['Ciclu', 'Componență', 'Motor'], rows: [
+            ['Carnot', '2 adiabate + 2 izoterme', 'ideal, teoretic'],
+            ['Otto', '2 adiabate + 2 izocore', 'aprindere prin scânteie (benzină)'],
+            ['Diesel', '2 adiabate + 1 izobară + 1 izocoră', 'aprindere prin compresie (motorină)'],
+          ], plain: true },
+          { t: 'list', items: [
+            '<b>Timpul 1, aspirația:</b> A→1, izobară.',
+            '<b>Timpul 2, compresia:</b> 1→2, adiabatică. Gazul primește lucru mecanic.',
+            '<b>Timpul 3, arderea și detenta (timpul motor):</b> 2→3 izocoră (Otto) sau izobară (Diesel), apoi 3→4 detentă adiabatică.',
+            '<b>Timpul 4, evacuarea:</b> 4→1 izocoră, apoi 1→A izobară.',
+          ]},
+        ],
+      },
+    ],
+    problems: [
+      {
+        title: 'Amestec în butelie',
+        statement: 'O butelie rigidă de 10 L conține un amestec cu μ = 34 g/mol: N₁ = 6,02·10²³ molecule de He (μ₁ = 4 g/mol) și CO₂ (μ₂ = 44 g/mol). Aflați masa de heliu, numărul de molecule de CO₂ și densitatea amestecului.',
+        solution: r`\(\nu_1 = N_1/N_A = 1\) mol, deci \(m_1 = 4\) g. Din \(\mu = x_1\mu_1 + (1-x_1)\mu_2\): \(34 = 4x_1 + 44 - 44x_1\), deci \(x_1 = 1/4\). Rezultă \(\nu_2 = 3\nu_1 = 3\) mol, adică \(N_2 = 18{,}06\cdot10^{23}\) molecule. Masa totală: \(4 + 3\cdot44 = 136\) g, deci \(\rho = 0{,}136/10^{-2} = 13{,}6\ \text{kg/m}^3\).`,
+      },
+      {
+        title: 'Izocoră, apoi izobară',
+        statement: 'Hidrogen (μ = 2 g/mol) la 27 °C și 10⁵ Pa. Cu pistonul blocat, presiunea crește cu 20%. Apoi pistonul se deblochează și volumul crește cu 20%. Aflați T₂ și densitatea în starea 3.',
+        solution: r`Izocoră: \(T_2 = T_1\,p_2/p_1 = 300\cdot1{,}2 = 360\) K. Izobară: \(T_3 = T_2\cdot1{,}2 = 432\) K. Densitatea: \(\rho_3 = \frac{p_3\mu}{RT_3} = \frac{1{,}2\cdot10^5\cdot2\cdot10^{-3}}{8{,}31\cdot432} \approx 0{,}067\ \text{kg/m}^3\).`,
+      },
+      {
+        title: 'Izocoră + izobară, principiul I',
+        statement: '224 g azot (μ = 28 g/mol, C_V = 5R/2) la 27 °C și 5·10⁴ Pa se încălzește izocor până la 10⁵ Pa, apoi izobar până volumul se triplează. Aflați ΔU, L și Q.',
+        solution: r`\(\nu = 8\) mol. Izocoră: \(T_2 = 2T_1 = 600\) K. Izobară: \(T_3 = 3T_2 = 1800\) K. \(\Delta U = \nu\tfrac52R(T_3-T_1) = 249300\) J. \(L = \nu R(T_3-T_2) = 8\cdot8{,}31\cdot1200 = 79776\) J. \(Q = \Delta U + L = 329076\) J.`,
+      },
+      {
+        title: 'Randamentul ciclului Otto',
+        statement: 'Ciclu Otto cu C_V = 2,5R: p₁ = 10⁵ Pa, V₁ = 10 L, T₁ = 300 K, T₂ = 1,2T₁, T₃ = 5,2T₁. Aflați U₁, lucrul la compresie, Q absorbit și η.',
+        solution: r`\(U_1 = 2{,}5\,p_1V_1 = 2500\) J. Compresia 1→2 e adiabatică: \(L_{12} = -(U_2 - U_1) = -0{,}2U_1 = -500\) J (gazul primește lucru). \(Q_p = \nu C_V(T_3 - T_2) = 4U_1 = 10000\) J. Din adiabate, \(T_1T_3 = T_2T_4\), deci \(T_4 = \tfrac{13}{3}T_1\) și \(|Q_c| = \tfrac{10}{3}U_1\). Rezultă \(\eta = 1 - \tfrac{10/3}{4} = \tfrac16 \approx 16{,}7\%\).`,
+      },
+    ],
+    quiz: [
+      { q: 'Unitatea de măsură N·m⁻² corespunde mărimii:', o: ['lucrul mecanic', 'căldura specifică', 'presiunea', 'volumul'], a: 2, why: 'N/m² = Pa, unitatea presiunii.' },
+      { q: r`Masa unei molecule, în funcție de \(\mu\) și \(N_A\), este:`, o: [r`\(\mu N_A\)`, r`\(\mu N_A^{-1}\)`, r`\(\mu^{-1}N_A\)`, r`\(\mu^{-1}N_A^{-1}\)`], a: 1, why: r`\(m_0 = m/N = \nu\mu/(\nu N_A) = \mu/N_A\).` },
+      { q: 'Câte molecule sunt în 128 kg de oxigen (μ = 32 g/mol)?', o: ['2,4·10²⁴', '2,4·10²⁷', '4·10²⁶', '4·10³'], a: 1, why: 'ν = 128000 g / 32 g/mol = 4000 mol, deci N = 4000 · 6,02·10²³ ≈ 2,4·10²⁷.' },
+      { q: r`Pentru un gaz cu densitatea \(\rho\), la temperatura \(T\) și presiunea \(p\), masa molară este:`, o: [r`\(\rho RT/p\)`, r`\(p/(\rho RT)\)`, r`\(\rho p/(RT)\)`, r`\(RT/(\rho p)\)`], a: 0, why: r`Din \(p\mu = \rho RT\).` },
+      { q: '3 mol de gaz ideal la 1,662·10⁵ Pa și 27 °C ocupă volumul:', o: ['45 L', '200 cm³', '200 m³', '45 m³'], a: 0, why: 'V = νRT/p = 3·8,31·300 / 1,662·10⁵ = 0,045 m³ = 45 L. T în kelvini!' },
+      { q: 'Pentru o masă constantă de gaz, raportul ρ/p rămâne constant în transformarea:', o: ['izobară', 'izocoră', 'izotermă', 'adiabatică'], a: 2, why: 'ρ/p = μ/(RT), constant când T e constant.' },
+      { q: 'Într-o transformare izobară volumul crește de 3 ori. Temperatura absolută:', o: ['scade de 3 ori', 'crește de 3 ori', 'scade de 9 ori', 'crește de 9 ori'], a: 1, why: 'La p constant, V/T = const., deci T crește tot de 3 ori.' },
+      { q: 'Un gaz închis etanș este comprimat izoterm la jumătate din volum. Rămâne neschimbat(ă):', o: ['volumul molar', 'masa molară', 'densitatea', 'presiunea'], a: 1, why: 'Masa molară e o proprietate a gazului. Volumul molar scade de 2 ori, densitatea și presiunea se dublează.' },
+      { q: 'În transformarea p = aV (a > 0), dacă presiunea se dublează, temperatura absolută:', o: ['se dublează', 'crește de 4 ori', 'rămâne constantă', 'scade de 2 ori'], a: 1, why: 'pV = νRT și V = p/a, deci T ∝ p². Dublarea presiunii înseamnă T de 4 ori mai mare.' },
+      { q: r`Mărimea \(Q/(m\Delta T)\) reprezintă:`, o: ['căldura molară', 'căldura specifică', 'capacitatea calorică', 'energia internă'], a: 1, why: r`\(c = Q/(m\Delta T)\), măsurată în J/(kg·K).` },
+      { q: r`ν moli de gaz biatomic (\(C_p = 7R/2\)) se încălzesc adiabatic de la \(T_1\) la \(T_2\). Lucrul mecanic este:`, o: [r`\(2{,}5\nu R(T_2 - T_1)\)`, r`\(2{,}5\nu R(T_1 - T_2)\)`, r`\(3{,}5\nu R(T_1 - T_2)\)`, r`\(3{,}5\nu R(T_2 - T_1)\)`], a: 1, why: r`\(L = -\Delta U = -\nu C_V\Delta T\), cu \(C_V = C_p - R = 2{,}5R\).` },
+      { q: 'Pe o transformare ciclică, variația energiei interne este:', o: ['mereu pozitivă', 'mereu negativă', 'mereu nulă', 'oricare dintre ele'], a: 2, why: 'U e mărime de stare, iar starea finală coincide cu cea inițială.' },
+      { q: 'La o comprimare adiabatică, gazul:', o: ['primește lucru și se răcește', 'cedează lucru și se răcește', 'primește lucru și se încălzește', 'cedează lucru și se încălzește'], a: 2, why: 'L < 0 și Q = 0, deci ΔU = −L > 0: temperatura crește.' },
+      { q: 'Un motor termic ciclic realizează transformarea:', o: ['integrală a energiei mecanice în termică', 'integrală a energiei termice în mecanică', 'parțială a energiei termice în mecanică', 'parțială a energiei mecanice în termică'], a: 2, why: 'Din principiul II, căldura nu poate fi transformată integral în lucru mecanic într-un proces ciclic.' },
+      { q: 'La un motor, L/|Q_c| = 3/7. Raportul Q_p/|Q_c| este:', o: ['3/10', '7/10', '10/7', '10/3'], a: 2, why: 'L = 3 părți, |Q_c| = 7 părți, deci Q_p = 10 părți: raportul e 10/7.' },
+      { q: 'Un motor cu η = 0,2 cedează sursei reci 400 J. Căldura absorbită este:', o: ['80 J', '320 J', '480 J', '500 J'], a: 3, why: 'Q_p = |Q_c|/(1 − η) = 400/0,8 = 500 J.' },
+      { q: 'La motorul Otto, se efectuează lucru mecanic asupra substanței de lucru în timpul:', o: ['admisiei', 'arderii și detentei', 'compresiei', 'evacuării'], a: 2, why: 'În compresia adiabatică volumul scade, deci gazul primește lucru.' },
+      { q: 'La motorul Diesel, timpul motor cuprinde:', o: ['aspirația', 'detenta', 'compresia', 'evacuarea'], a: 1, why: 'Arderea izobară și detenta adiabatică formează timpul motor.' },
+      { q: 'Un ciclu Carnot funcționează între 327 °C și 27 °C. Randamentul este:', o: ['8%', '50%', '92%', '25%'], a: 1, why: 'η = 1 − 300/600 = 0,5. Temperaturile în kelvini!' },
+      { q: 'Ciclul Otto este format din:', o: ['2 adiabate și 2 izoterme', '2 adiabate și 2 izocore', '2 adiabate, o izobară și o izocoră', '2 izobare și 2 izocore'], a: 1, why: 'Carnot: adiabate și izoterme. Diesel: adiabate, izobară și izocoră.' },
+    ],
+  },
+  {
+    id: 'curent',
+    title: 'Producerea și utilizarea curentului continuu',
+    short: 'Curent continuu',
+    tag: 'C',
+    accent: 'volt',
+    blurb: 'Intensitate, legea lui Ohm, Kirchhoff, grupări, energie și putere electrică.',
+    lab: 'circuit',
+    labAfter: 'ohm',
+    lessons: [
+      {
+        id: 'curentul',
+        title: 'Curentul electric',
+        blocks: [
+          { t: 'p', html: 'Curentul electric e deplasarea ordonată a purtătorilor de sarcină. În metale, purtătorii sunt electronii liberi. Sensul convențional al curentului e <b>opus</b> mișcării electronilor.' },
+          { t: 'f', items: [
+            ['Intensitatea', r`I = \frac{q}{\Delta t},\quad [I]_{SI} = \text{A}`],
+            ['Sarcina e cuantificată', r`q = N\,e,\quad e = 1{,}6\cdot10^{-19}\,\text{C}`],
+          ]},
+          { t: 'p', html: 'Sursa efectuează lucrul mecanic care mută sarcinile prin circuit. O parte se consumă în exterior, o parte în interiorul sursei.' },
+          { t: 'f', items: [
+            ['Tensiunea electromotoare', r`E = \frac{L_{total}}{q}`],
+            ['Tensiunea la borne', r`U = \frac{L_{ext}}{q}`],
+            ['Căderea internă de tensiune', r`u = \frac{L_{int}}{q}`],
+            ['Relația dintre tensiuni', r`E = U + u`],
+          ]},
+        ],
+      },
+      {
+        id: 'ohm',
+        title: 'Legea lui Ohm',
+        blocks: [
+          { t: 'f', items: [
+            ['Rezistența unui fir', r`R = \rho\frac{\ell}{S}`],
+            ['Rezistivitatea cu temperatura', r`\rho = \rho_0(1 + \alpha\,\Delta t)`],
+            ['Rezistența cu temperatura', r`R = R_0(1 + \alpha\,\Delta t)`],
+            ['Ohm pe o porțiune', r`I = \frac{U}{R}`],
+            ['Ohm pe tot circuitul', r`I = \frac{E}{R + r}`],
+            ['Tensiunea la borne', r`U = IR = E - Ir`],
+          ]},
+          { t: 'note', html: 'A doua formulă cu temperatura neglijează dilatarea firului. ρ se măsoară în Ω·m, α în K⁻¹.' },
+          { t: 'p', html: '<b>Cazuri limită</b>:' },
+          { t: 'list', items: [
+            r`<b>Scurtcircuit</b> (R = 0): \(I_{sc} = E/r\), maxim, iar U = 0. De evitat.`,
+            '<b>Mers în gol</b> (R → ∞): I = 0, iar U = E.',
+          ]},
+          { t: 'p', html: '<b>Aparate de măsură.</b> Ampermetrul se leagă <b>în serie</b> și ideal are R<sub>A</sub> → 0. Voltmetrul se leagă <b>în paralel</b> și ideal are R<sub>V</sub> → ∞. Un voltmetru ideal la bornele sursei, fără alt circuit, arată E.' },
+          { t: 'p', html: 'Caracteristica I–U a unui rezistor e o dreaptă prin origine. Reostatul are rezistența variabilă: cursorul schimbă lungimea ℓ a firului parcurs de curent.' },
+        ],
+      },
+      {
+        id: 'kirchhoff',
+        title: 'Legile lui Kirchhoff',
+        blocks: [
+          { t: 'p', html: 'O rețea are <b>noduri</b> (cel puțin 3 ramuri se întâlnesc), <b>ramuri</b> (între două noduri, același curent) și <b>ochiuri</b> (contururi închise).' },
+          { t: 'f', items: [
+            ['Legea I (nodului)', r`\sum I_{intră} = \sum I_{ies}`],
+            ['Legea a II-a (ochiului)', r`\sum E_k = \sum I_k R_k`],
+          ]},
+          { t: 'list', items: [
+            'Legea I exprimă conservarea sarcinii electrice. Legea a II-a exprimă conservarea energiei.',
+            'Alegi un sens de parcurgere pentru fiecare ochi. IR e pozitiv dacă curentul are sensul parcurgerii.',
+            'E e pozitivă dacă parcurgerea traversează sursa de la − la +.',
+            'Cu n noduri și l laturi: n − 1 ecuații din legea I și l − (n − 1) din legea a II-a.',
+          ]},
+        ],
+      },
+      {
+        id: 'grupari',
+        title: 'Grupări',
+        blocks: [
+          { t: 'p', html: '<b>Rezistoare.</b> În serie trece același curent. În paralel au aceeași tensiune.' },
+          { t: 'f', items: [
+            ['Serie', r`R_s = R_1 + R_2 + \dots,\quad n \text{ egale: } nR`],
+            ['Paralel', r`\frac{1}{R_p} = \frac{1}{R_1} + \frac{1}{R_2} + \dots,\quad n \text{ egale: } \frac{R}{n}`],
+            ['Două în paralel', r`R_p = \frac{R_1R_2}{R_1 + R_2}`],
+          ]},
+          { t: 'note', html: 'R<sub>serie</sub> e mai mare decât oricare rezistență din grupare. R<sub>paralel</sub> e mai mică decât oricare.' },
+          { t: 'p', html: '<b>Generatoare.</b> Se înlocuiesc cu o sursă echivalentă care dă același curent prin consumator.' },
+          { t: 'f', items: [
+            ['Serie', r`E_s = \sum E_k,\quad r_s = \sum r_k`],
+            ['n identice în serie', r`I = \frac{nE}{R + nr}`],
+            ['Paralel', r`\frac{1}{r_p} = \sum\frac{1}{r_k},\quad E_p = r_p\sum\frac{E_k}{r_k}`],
+            ['n identice în paralel', r`I = \frac{E}{R + r/n}`],
+          ]},
+        ],
+      },
+      {
+        id: 'energie',
+        title: 'Energie și putere',
+        blocks: [
+          { t: 'f', items: [
+            ['Energia electrică', r`W = UI\Delta t`],
+            ['Energia dată de sursă', r`W_{tot} = EI\Delta t = I^2(R + r)\Delta t`],
+            ['Legea lui Joule', r`Q = I^2R\Delta t = \frac{U^2}{R}\Delta t`],
+            ['Puterea', r`P = \frac{W}{\Delta t},\quad [P]_{SI} = \text{W}`],
+            ['Puterea sursei', r`P_{tot} = EI = \frac{E^2}{R + r}`],
+            ['Puterea exterioară', r`P_{ext} = UI = I^2R`],
+            ['Puterea internă', r`P_{int} = I^2 r`],
+            ['Randamentul', r`\eta = \frac{P_{ext}}{P_{tot}} = \frac{U}{E} = \frac{R}{R + r}`],
+            ['Puterea maximă', r`P_{max} = \frac{E^2}{4r}\ \text{ pentru } R = r`],
+          ]},
+          { t: 'note', html: 'La transfer maxim de putere (R = r), randamentul e doar <b>50%</b>. 1 kWh = 3,6·10⁶ J.' },
+        ],
+      },
+    ],
+    problems: [
+      {
+        title: 'Circuit simplu',
+        statement: 'O sursă cu E = 12 V și r = 1 Ω alimentează un rezistor R = 5 Ω. Aflați I, U, puterea exterioară și randamentul.',
+        solution: r`\(I = E/(R+r) = 12/6 = 2\) A. \(U = IR = 10\) V. \(P_{ext} = I^2R = 20\) W. \(\eta = R/(R+r) = 5/6 \approx 83\%\).`,
+      },
+      {
+        title: 'Puterea maximă',
+        statement: 'Ce valoare trebuie să aibă R pentru ca o sursă cu E = 24 V și r = 2 Ω să transfere putere maximă? Cât e această putere?',
+        solution: r`Puterea e maximă pentru \(R = r = 2\ \Omega\). \(P_{max} = E^2/(4r) = 576/8 = 72\) W, cu \(\eta = 50\%\).`,
+      },
+      {
+        title: 'Două rezistențe care dau aceeași putere',
+        statement: 'O sursă dă aceeași putere exterioară pe R₁ = 1 Ω și pe R₂ = 4 Ω. Aflați r.',
+        solution: r`Din \(\frac{E^2R_1}{(R_1+r)^2} = \frac{E^2R_2}{(R_2+r)^2}\) rezultă \(r^2 = R_1R_2\), deci \(r = \sqrt{4} = 2\ \Omega\).`,
+      },
+      {
+        title: 'Fir încălzit',
+        statement: 'Un fir are R₀ = 50 Ω la 0 °C și α = 4·10⁻³ K⁻¹. Ce rezistență are la 100 °C, neglijând dilatarea?',
+        solution: r`\(R = R_0(1 + \alpha\Delta t) = 50(1 + 0{,}4) = 70\ \Omega\).`,
+      },
+    ],
+    quiz: [
+      { q: 'Unitatea de măsură a intensității curentului electric în SI este:', o: ['volt', 'coulomb', 'amper', 'ohm'], a: 2, why: 'Amperul e unitate fundamentală în SI. 1 C = 1 A·s.' },
+      { q: 'Printr-un conductor trec 3,2 C în 2 s. Intensitatea curentului este:', o: ['6,4 A', '1,6 A', '0,625 A', '3,2 A'], a: 1, why: 'I = q/Δt = 3,2/2 = 1,6 A.' },
+      { q: 'Câți electroni formează o sarcină de 1,6 C?', o: ['10¹⁹', '10¹⁸', '1,6·10¹⁹', '10²⁰'], a: 0, why: 'N = q/e = 1,6 / 1,6·10⁻¹⁹ = 10¹⁹.' },
+      { q: 'Dacă lungimea unui fir se dublează și aria secțiunii se înjumătățește, rezistența:', o: ['rămâne la fel', 'se dublează', 'crește de 4 ori', 'scade de 4 ori'], a: 2, why: 'R = ρℓ/S: ℓ de 2 ori mai mare și S de 2 ori mai mică dau R de 4 ori mai mare.' },
+      { q: 'O sursă cu E = 9 V și r = 1 Ω e scurtcircuitată. Curentul este:', o: ['0 A', '4,5 A', '9 A', 'infinit'], a: 2, why: 'I_sc = E/r = 9 A.' },
+      { q: 'La mersul în gol, tensiunea la bornele sursei este:', o: ['0', 'E', 'Ir', 'E/2'], a: 1, why: 'I = 0, deci U = E − Ir = E.' },
+      { q: 'Voltmetrul ideal se montează:', o: ['în serie, cu R → 0', 'în paralel, cu R → ∞', 'în serie, cu R → ∞', 'în paralel, cu R → 0'], a: 1, why: 'Voltmetrul ideal nu trebuie să ia curent din circuit. Ampermetrul ideal e în serie, cu R → 0.' },
+      { q: 'Legea I a lui Kirchhoff exprimă conservarea:', o: ['energiei', 'sarcinii electrice', 'puterii', 'impulsului'], a: 1, why: 'Sarcina nu se acumulează în nod. Legea a II-a exprimă conservarea energiei.' },
+      { q: 'Trei rezistoare de 6 Ω legate în paralel au rezistența echivalentă:', o: ['18 Ω', '6 Ω', '3 Ω', '2 Ω'], a: 3, why: 'n rezistoare egale în paralel: R/n = 6/3 = 2 Ω.' },
+      { q: 'n surse identice (E, r) legate în serie, pe rezistorul R, dau curentul:', o: [r`\(\frac{E}{R+r/n}\)`, r`\(\frac{nE}{R+nr}\)`, r`\(\frac{nE}{R+r}\)`, r`\(\frac{E}{R+nr}\)`], a: 1, why: 'În serie, E_s = nE și r_s = nr.' },
+      { q: 'Puterea transferată circuitului exterior e maximă când:', o: ['R = 0', 'R → ∞', 'R = r', 'R = 2r'], a: 2, why: 'P_ext = E²R/(R+r)², maximă pentru R = r. Atunci P_max = E²/(4r).' },
+      { q: 'La transfer maxim de putere, randamentul circuitului este:', o: ['100%', '75%', '50%', '25%'], a: 2, why: 'η = R/(R+r) = r/(2r) = 50%.' },
+      { q: 'Căldura degajată de un rezistor parcurs de curent este:', o: ['I R Δt', 'I² R Δt', 'U I² Δt', 'I R² Δt'], a: 1, why: 'Legea lui Joule: Q = I²RΔt.' },
+      { q: 'Un bec de 100 W funcționează 10 ore. Energia consumată este:', o: ['1 kWh', '10 kWh', '0,1 kWh', '1000 kWh'], a: 0, why: 'W = P·t = 0,1 kW · 10 h = 1 kWh = 3,6·10⁶ J.' },
+      { q: 'Randamentul unui circuit simplu crește când:', o: ['R scade', 'r crește', 'R crește', 'E crește'], a: 2, why: 'η = R/(R+r) crește cu R și scade cu r. Nu depinde de E.' },
+    ],
+  },
+];
+
+export const CONSTANTS = [
+  ['N_A', '6,02·10²³ mol⁻¹', 'numărul lui Avogadro'],
+  ['R', '8,31 J/(mol·K)', 'constanta gazelor'],
+  ['k', '1,38·10⁻²³ J/K', 'constanta Boltzmann'],
+  ['e', '1,6·10⁻¹⁹ C', 'sarcina elementară'],
+  ['V_μ0', '22,4 L/mol', 'volum molar, cond. normale'],
+  ['1 atm', '≈ 10⁵ Pa', 'presiunea normală'],
+];

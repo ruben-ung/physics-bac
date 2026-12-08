@@ -1,0 +1,12 @@
+{
+  "name": "Fizică Bac",
+  "short_name": "Fizică Bac",
+  "description": "Termodinamică și curent continuu: lecții, formule, simulări și teste.",
+  "lang": "ro",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1012",
+  "theme_color": "#0d1012",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

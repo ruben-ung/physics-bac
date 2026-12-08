@@ -1,0 +1,233 @@
+import { CHAPTERS, CONSTANTS } from './data.js';
+
+const app = document.getElementById('app');
+const byId = Object.fromEntries(CHAPTERS.map(c => [c.id, c]));
+let cleanup = [];
+
+// Progres salvat local; poate lipsi (mod privat), deci totul e în try/catch.
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const tex = s => `\\(${s}\\)`;
+
+function math(el) {
+  const run = () => window.renderMathInElement?.(el, {
+    delimiters: [{ left: '\\(', right: '\\)', display: false }],
+    throwOnError: false,
+  });
+  window.renderMathInElement ? run() : window.addEventListener('load', run, { once: true });
+}
+
+/* ---------- blocuri de lecție ---------- */
+function block(b) {
+  switch (b.t) {
+    case 'p': return `<p>${b.html}</p>`;
+    case 'note': return `<aside class="note"><span>Atenție</span><p>${b.html}</p></aside>`;
+    case 'list': return `<ul class="list">${b.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
+    case 'f': return `<div class="formulas">${b.items.map(([n, f]) =>
+      `<div class="formula"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>`;
+    case 'table': return `<div class="tablewrap"><table><thead><tr>${b.head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${
+      b.rows.map(r => `<tr>${r.map((c, i) => `<td>${i === 0 || b.plain ? c : tex(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  return '';
+}
+
+/* ---------- pagini ---------- */
+function home() {
+  const best = store.get('best', {});
+  app.innerHTML = `
+  <section class="hero" data-enter>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">Bacalaureat · Fizică</p>
+        <h1>Termodinamică și curent continuu, <em>pe înțeles.</em></h1>
+        <p class="lede">${CHAPTERS.reduce((n, c) => n + c.lessons.length, 0)} lecții, două laboratoare interactive și ${CHAPTERS.reduce((n, c) => n + c.quiz.length, 0)} de întrebări cu explicații. Totul pe o singură pagină, care merge și fără internet.</p>
+        <div class="actions">
+          <a class="btn primary" href="#/termo">Începe cu termodinamica <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn ghost" href="#/formule">Vezi toate formulele</a>
+        </div>
+      </div>
+      <div class="hero-stage" aria-hidden="true">
+        <canvas id="scene"></canvas>
+        <div class="readout"><span>T</span><b id="ro-t">300</b><small>K</small><span>p</span><b id="ro-p">1,00</b><small>·10⁵ Pa</small></div>
+      </div>
+    </div>
+  </section>
+  <section class="chapters wrap" aria-labelledby="cap-h">
+    <h2 id="cap-h">Capitolele</h2>
+    <div class="cards">
+      ${CHAPTERS.map(c => `
+      <a class="card ch-${c.accent}" href="#/${c.id}">
+        <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${c.lessons.length} lecții · ${c.problems.length} probleme</span></div>
+        <h3>${c.title}</h3>
+        <p>${c.blurb}</p>
+        <ol class="mini">${c.lessons.map(l => `<li>${l.title}</li>`).join('')}</ol>
+        <div class="card-foot"><span>${best[c.id] != null ? `Cel mai bun test: <b>${best[c.id]}/${c.quiz.length}</b>` : 'Test încă nerezolvat'}</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></div>
+      </a>`).join('')}
+    </div>
+  </section>
+  <section class="constants wrap" aria-labelledby="const-h">
+    <h2 id="const-h">Constante de pe foaia de examen</h2>
+    <div class="const-grid">${CONSTANTS.map(([s, v, n]) => `<div><span class="sym">${s}</span><b>${v}</b><small>${n}</small></div>`).join('')}</div>
+  </section>`;
+  import('./hero3d.js').then(m => cleanup.push(m.mount(document.getElementById('scene')))).catch(() => {});
+}
+
+function chapter(c) {
+  const read = store.get('read', {});
+  app.innerHTML = `
+  <section class="ch-head ch-${c.accent}" data-enter>
+    <div class="wrap">
+      <a class="crumb" href="#/">← Acasă</a>
+      <p class="eyebrow">Capitolul ${c.tag}</p>
+      <h1>${c.title}</h1>
+      <p class="lede">${c.blurb}</p>
+    </div>
+  </section>
+  <div class="wrap ch-body ch-${c.accent}">
+    <nav class="toc" aria-label="Lecții">
+      <ol>${c.lessons.map((l, i) => `<li><a href="#/${c.id}/${l.id}" data-l="${l.id}"><span>${String(i + 1).padStart(2, '0')}</span>${l.title}${read[c.id + '/' + l.id] ? '<i aria-label="citită">✓</i>' : ''}</a></li>`).join('')}
+        <li><a href="#/${c.id}/laborator" data-l="laborator"><span>◎</span>Laborator</a></li>
+        <li><a href="#/${c.id}/probleme" data-l="probleme"><span>✎</span>Probleme rezolvate</a></li>
+        <li><a href="#/teste/${c.id}"><span>→</span>Test</a></li>
+      </ol>
+    </nav>
+    <article class="lessons">
+      ${c.lessons.map((l, i) => `
+      <section class="lesson" id="${l.id}">
+        <p class="num">Lecția ${i + 1}</p>
+        <h2>${l.title}</h2>
+        ${l.blocks.map(block).join('')}
+        <button class="mark" data-read="${c.id}/${l.id}" aria-pressed="${!!read[c.id + '/' + l.id]}">${read[c.id + '/' + l.id] ? 'Citită ✓' : 'Marchează ca citită'}</button>
+      </section>
+      ${l.id === c.labAfter ? `<section class="lesson lab" id="laborator"><p class="num">Laborator</p><h2>${c.lab === 'pv' ? 'Diagrama p–V, live' : 'Circuitul simplu, live'}</h2><div id="lab-root" class="lab-root"></div></section>` : ''}`).join('')}
+      <section class="lesson" id="probleme">
+        <p class="num">Exersează</p>
+        <h2>Probleme rezolvate</h2>
+        ${c.problems.map(p => `<details class="problem"><summary><span>${p.title}</span></summary><p class="stmt">${p.statement}</p><div class="sol"><span>Rezolvare</span><p>${p.solution}</p></div></details>`).join('')}
+        <a class="btn primary" href="#/teste/${c.id}">Fă testul capitolului <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </section>
+    </article>
+  </div>`;
+  math(app);
+  import('./labs.js').then(m => cleanup.push(m.mount(c.lab, document.getElementById('lab-root'))));
+
+  app.querySelectorAll('[data-read]').forEach(b => b.addEventListener('click', () => {
+    const r = store.get('read', {}); const k = b.dataset.read;
+    r[k] = !r[k]; store.set('read', r);
+    b.setAttribute('aria-pressed', r[k]); b.textContent = r[k] ? 'Citită ✓' : 'Marchează ca citită';
+    const link = app.querySelector(`.toc a[data-l="${k.split('/')[1]}"]`);
+    link.querySelector('i')?.remove(); if (r[k]) link.insertAdjacentHTML('beforeend', '<i aria-label="citită">✓</i>');
+  }));
+
+  // Lecția curentă evidențiată în cuprins.
+  const links = Object.fromEntries([...app.querySelectorAll('.toc a[data-l]')].map(a => [a.dataset.l, a]));
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { Object.values(links).forEach(a => a.classList.remove('on')); links[e.target.id]?.classList.add('on'); }
+  }), { rootMargin: '-30% 0px -60% 0px' });
+  app.querySelectorAll('.lesson').forEach(s => io.observe(s));
+  cleanup.push(() => io.disconnect());
+}
+
+function tests() {
+  const best = store.get('best', {});
+  app.innerHTML = `
+  <section class="ch-head" data-enter><div class="wrap">
+    <p class="eyebrow">Teste</p><h1>Verifică-te înainte de examen</h1>
+    <p class="lede">Itemi tip subiectul I, cu explicație după fiecare răspuns. Ordinea se amestecă la fiecare încercare.</p>
+  </div></section>
+  <div class="wrap cards tests">${CHAPTERS.map(c => `
+    <a class="card ch-${c.accent}" href="#/teste/${c.id}">
+      <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${c.quiz.length} întrebări</span></div>
+      <h3>${c.short}</h3>
+      <div class="score-bar"><i style="--v:${best[c.id] != null ? best[c.id] / c.quiz.length : 0}"></i></div>
+      <div class="card-foot"><span>${best[c.id] != null ? `Cel mai bun: <b>${best[c.id]}/${c.quiz.length}</b>` : 'Nerezolvat'}</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></div>
+    </a>`).join('')}</div>`;
+}
+
+function quiz(c) {
+  const qs = c.quiz.map((q, i) => ({ ...q, i })).sort(() => Math.random() - 0.5);
+  let idx = 0, score = 0;
+  const draw = () => {
+    if (idx === qs.length) {
+      const best = store.get('best', {});
+      best[c.id] = Math.max(best[c.id] ?? 0, score); store.set('best', best);
+      const pct = Math.round(score / qs.length * 100);
+      app.querySelector('.quiz').innerHTML = `
+        <div class="result"><p class="eyebrow">Rezultat</p><p class="big">${score}<span>/${qs.length}</span></p>
+        <p>${pct >= 90 ? 'Excelent. Ești pregătit pentru subiectul I.' : pct >= 60 ? 'Bine. Recitește explicațiile la care ai greșit.' : 'Mai treci o dată prin lecții, apoi reia testul.'}</p>
+        <div class="actions"><button class="btn primary" id="again">Reia testul</button><a class="btn ghost" href="#/${c.id}">Înapoi la lecții</a></div></div>`;
+      app.querySelector('#again').onclick = () => quiz(c);
+      return;
+    }
+    const q = qs[idx];
+    app.querySelector('.quiz').innerHTML = `
+      <div class="q-top"><span>Întrebarea ${idx + 1} din ${qs.length}</span><span>Scor ${score}</span></div>
+      <div class="q-bar"><i style="--v:${idx / qs.length}"></i></div>
+      <h2 class="q">${q.q}</h2>
+      <div class="opts">${q.o.map((o, i) => `<button class="opt" data-i="${i}"><span>${'abcd'[i]}</span>${o}</button>`).join('')}</div>
+      <div class="why" hidden></div>`;
+    const box = app.querySelector('.quiz'); math(box);
+    box.querySelectorAll('.opt').forEach(b => b.addEventListener('click', () => {
+      const pick = +b.dataset.i, ok = pick === q.a; if (ok) score++;
+      box.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (+x.dataset.i === q.a) x.classList.add('right'); });
+      if (!ok) b.classList.add('wrong');
+      const why = box.querySelector('.why'); why.hidden = false;
+      why.innerHTML = `<p><b>${ok ? 'Corect.' : 'Greșit.'}</b> ${q.why}</p><button class="btn primary" id="next">${idx + 1 === qs.length ? 'Vezi rezultatul' : 'Următoarea'} <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>`;
+      math(why); const n = why.querySelector('#next'); n.focus(); n.onclick = () => { idx++; draw(); };
+    }));
+  };
+  app.innerHTML = `<section class="ch-head ch-${c.accent} slim" data-enter><div class="wrap"><a class="crumb" href="#/teste">← Teste</a><h1>Test: ${c.short}</h1></div></section>
+    <div class="wrap"><div class="quiz ch-${c.accent}" aria-live="polite"></div></div>`;
+  draw();
+}
+
+function formulas() {
+  const groups = CHAPTERS.flatMap(c => c.lessons.map(l => ({ c, l, items: l.blocks.filter(b => b.t === 'f').flatMap(b => b.items) })).filter(g => g.items.length));
+  app.innerHTML = `
+  <section class="ch-head slim" data-enter><div class="wrap">
+    <p class="eyebrow">Foaia de formule</p><h1>Toate formulele, într-un loc</h1>
+    <label class="search"><span class="sr">Caută o formulă</span><input id="q" type="search" placeholder="Caută: randament, izobară, Ohm…" autocomplete="off"></label>
+  </div></section>
+  <div class="wrap sheet">${groups.map(g => `
+    <section class="fgroup ch-${g.c.accent}"><h2><span class="tag">${g.c.tag}</span>${g.l.title}</h2>
+      <div class="formulas">${g.items.map(([n, f]) => `<div class="formula" data-s="${esc((n + ' ' + g.l.title).toLowerCase())}"><span class="fname">${n}</span><span class="fmath">${tex(f)}</span></div>`).join('')}</div>
+    </section>`).join('')}<p class="empty" hidden>Nicio formulă găsită.</p></div>`;
+  math(app);
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  app.querySelector('#q').addEventListener('input', e => {
+    const q = norm(e.target.value.trim().toLowerCase()); let any = false;
+    app.querySelectorAll('.fgroup').forEach(g => {
+      let n = 0; g.querySelectorAll('.formula').forEach(f => { const m = norm(f.dataset.s).includes(q); f.hidden = !m; n += m; });
+      g.hidden = !n; any ||= n > 0;
+    });
+    app.querySelector('.empty').hidden = any;
+  });
+}
+
+/* ---------- router ---------- */
+function route() {
+  cleanup.forEach(f => f?.()); cleanup = [];
+  const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  document.querySelectorAll('[data-nav]').forEach(n => n.toggleAttribute('aria-current', n.dataset.nav === a || (a === 'teste' && n.dataset.nav === 'teste')));
+  if (a === 'formule') formulas();
+  else if (a === 'teste') byId[b] ? quiz(byId[b]) : tests();
+  else if (byId[a]) {
+    if (app.dataset.view !== a) chapter(byId[a]);
+    app.dataset.view = a;
+    if (b) { requestAnimationFrame(() => document.getElementById(b)?.scrollIntoView()); return; }
+  } else home();
+  if (!byId[a]) app.dataset.view = '';
+  scrollTo(0, 0);
+}
+// Navigarea în același capitol nu redesenează pagina, doar derulează.
+addEventListener('hashchange', () => {
+  const [a] = location.hash.replace(/^#\/?/, '').split('/');
+  if (byId[a] && app.dataset.view === a) { const b = location.hash.split('/')[2]; document.getElementById(b)?.scrollIntoView({ behavior: 'smooth' }); return; }
+  route();
+});
+route();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

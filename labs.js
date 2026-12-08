@@ -1,0 +1,173 @@
+// Două laboratoare: diagrama p–V (termodinamică) și circuitul simplu (curent continuu).
+const R_GAS = 8.31;
+const NS = 'http://www.w3.org/2000/svg';
+const fmt = (x, d = 0) => (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toLocaleString('ro-RO', { maximumFractionDigits: d, minimumFractionDigits: d });
+const signed = (x, d = 0) => (x > 0.5 ? '+' : '') + fmt(x, d);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function mount(kind, root) {
+  if (!root) return;
+  return kind === 'pv' ? pv(root) : circuit(root);
+}
+
+function seg(name, opts, value) {
+  return `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([v, l]) =>
+    `<button type="button" role="radio" data-v="${v}" aria-checked="${v === value}">${l}</button>`).join('')}</div>`;
+}
+function wireSeg(el, on) {
+  el.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    el.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === b)); on(b.dataset.v);
+  }));
+}
+
+/* ================= p–V ================= */
+function pv(root) {
+  const st = { proc: 'izobar', gas: 'mono', k: 1.8 };
+  const nu = 1, T1 = 300, V1 = 10e-3, p1 = nu * R_GAS * T1 / V1;
+  const W = 520, H = 360, M = { l: 54, r: 18, t: 18, b: 42 };
+  const VMAX = 28e-3, PMAX = 8.5e5;
+  const x = V => M.l + V / VMAX * (W - M.l - M.r);
+  const y = p => H - M.b - p / PMAX * (H - M.t - M.b);
+
+  root.innerHTML = `
+    <div class="lab-controls">
+      ${seg('Transformarea', [['izobar', 'Izobară'], ['izocor', 'Izocoră'], ['izoterm', 'Izotermă'], ['adiabat', 'Adiabatică']], st.proc)}
+      ${seg('Gazul', [['mono', 'Monoatomic'], ['bi', 'Biatomic']], st.gas)}
+      <label class="slider"><span id="k-label">V₂ / V₁</span><input id="k" type="range" min="0.5" max="2.5" step="0.05" value="${st.k}"><output id="k-out"></output></label>
+    </div>
+    <div class="lab-grid">
+      <svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="Diagrama presiune–volum a transformării alese">
+        <g class="axes"></g><path class="area"/><path class="iso"/><path class="curve"/>
+        <g class="pts"></g>
+      </svg>
+      <div class="readouts">
+        <div class="states"><div><span>Starea 1</span><b id="s1"></b></div><div><span>Starea 2</span><b id="s2"></b></div></div>
+        <dl class="energy">
+          <div><dt>L</dt><dd id="L"></dd></div>
+          <div><dt>Q</dt><dd id="Q"></dd></div>
+          <div><dt>ΔU</dt><dd id="U"></dd></div>
+        </dl>
+        <p class="explain" id="ex"></p>
+        <p class="hint">1 mol de gaz, pornind de la 300 K și 10 L. Linia punctată e izoterma de 300 K. Aria colorată e lucrul mecanic.</p>
+      </div>
+    </div>`;
+
+  const svg = root.querySelector('svg');
+  const axes = svg.querySelector('.axes');
+  let ax = '';
+  for (let v = 0; v <= 25e-3; v += 5e-3) ax += `<line x1="${x(v)}" x2="${x(v)}" y1="${M.t}" y2="${H - M.b}"/><text x="${x(v)}" y="${H - M.b + 18}" text-anchor="middle">${v * 1000}</text>`;
+  for (let p = 0; p <= 8e5; p += 2e5) ax += `<line x1="${M.l}" x2="${W - M.r}" y1="${y(p)}" y2="${y(p)}"/><text x="${M.l - 8}" y="${y(p) + 4}" text-anchor="end">${p / 1e5}</text>`;
+  ax += `<text class="ax" x="${W - M.r}" y="${H - 8}" text-anchor="end">V (L)</text><text class="ax" x="12" y="${M.t + 4}">p (10⁵ Pa)</text>`;
+  axes.innerHTML = ax;
+
+  // Izoterma de referință
+  let iso = '';
+  for (let V = 3.2e-3; V <= VMAX; V += 0.4e-3) iso += `${iso ? 'L' : 'M'}${x(V).toFixed(1)},${y(p1 * V1 / V).toFixed(1)}`;
+  svg.querySelector('.iso').setAttribute('d', iso);
+
+  const $ = id => root.querySelector('#' + id);
+  function draw() {
+    const { proc, gas, k } = st;
+    const Cv = gas === 'mono' ? 1.5 * R_GAS : 2.5 * R_GAS, g = (Cv + R_GAS) / Cv;
+    let pts = [], V2, p2, T2, L, Q, dU;
+    const N = 60;
+    if (proc === 'izobar') { V2 = k * V1; p2 = p1; for (let i = 0; i <= N; i++) pts.push([V1 + (V2 - V1) * i / N, p1]); }
+    if (proc === 'izocor') { V2 = V1; p2 = k * p1; for (let i = 0; i <= N; i++) pts.push([V1, p1 + (p2 - p1) * i / N]); }
+    if (proc === 'izoterm') { V2 = k * V1; p2 = p1 / k; for (let i = 0; i <= N; i++) { const V = V1 + (V2 - V1) * i / N; pts.push([V, p1 * V1 / V]); } }
+    if (proc === 'adiabat') { V2 = k * V1; p2 = p1 * k ** -g; for (let i = 0; i <= N; i++) { const V = V1 + (V2 - V1) * i / N; pts.push([V, p1 * (V1 / V) ** g]); } }
+    T2 = p2 * V2 / (nu * R_GAS);
+    dU = nu * Cv * (T2 - T1);
+    L = proc === 'izobar' ? p1 * (V2 - V1) : proc === 'izocor' ? 0 : proc === 'izoterm' ? nu * R_GAS * T1 * Math.log(k) : -dU;
+    Q = proc === 'adiabat' ? 0 : dU + L;
+
+    const d = pts.map(([V, p], i) => `${i ? 'L' : 'M'}${x(V).toFixed(1)},${y(p).toFixed(1)}`).join('');
+    svg.querySelector('.curve').setAttribute('d', d);
+    svg.querySelector('.area').setAttribute('d', proc === 'izocor' ? '' : `${d}L${x(V2)},${y(0)}L${x(V1)},${y(0)}Z`);
+    svg.querySelector('.area').classList.toggle('neg', L < 0);
+    svg.querySelector('.pts').innerHTML = [[V1, p1, '1'], [V2, p2, '2']].map(([V, p, n]) =>
+      `<circle cx="${x(V)}" cy="${y(p)}" r="5"/><text x="${x(V) + 9}" y="${y(p) - 9}">${n}</text>`).join('');
+
+    $('k-label').textContent = proc === 'izocor' ? 'p₂ / p₁' : 'V₂ / V₁';
+    $('k-out').textContent = fmt(k, 2);
+    $('s1').innerHTML = `${fmt(p1 / 1e5, 2)}·10⁵ Pa · ${fmt(V1 * 1e3, 1)} L · ${fmt(T1)} K`;
+    $('s2').innerHTML = `${fmt(p2 / 1e5, 2)}·10⁵ Pa · ${fmt(V2 * 1e3, 1)} L · ${fmt(T2)} K`;
+    $('L').textContent = `${signed(L)} J`; $('Q').textContent = `${signed(Q)} J`; $('U').textContent = `${signed(dU)} J`;
+    const parts = [];
+    if (Math.abs(Q) > 0.5) parts.push(Q > 0 ? 'primește căldură' : 'cedează căldură');
+    if (Math.abs(L) > 0.5) parts.push(L > 0 ? 'efectuează lucru mecanic' : 'primește lucru mecanic');
+    if (Math.abs(dU) > 0.5) parts.push(dU > 0 ? 'se încălzește' : 'se răcește'); else parts.push('își păstrează temperatura');
+    $('ex').textContent = Math.abs(k - 1) < 0.01 ? 'Starea nu se schimbă: mută cursorul.' : `Gazul ${parts.join(', ')}.`;
+  }
+  root.querySelectorAll('.seg').forEach((s, i) => wireSeg(s, v => { st[i ? 'gas' : 'proc'] = v; draw(); }));
+  $('k').addEventListener('input', e => { st.k = +e.target.value; draw(); });
+  draw();
+}
+
+/* ================= circuit ================= */
+function circuit(root) {
+  const st = { E: 12, r: 1, R: 5 };
+  root.innerHTML = `
+    <div class="lab-controls">
+      <label class="slider"><span>E</span><input id="E" type="range" min="1" max="24" step="0.5" value="${st.E}"><output id="E-out"></output></label>
+      <label class="slider"><span>r</span><input id="r" type="range" min="0.2" max="5" step="0.1" value="${st.r}"><output id="r-out"></output></label>
+      <label class="slider"><span>R</span><input id="R" type="range" min="0" max="20" step="0.1" value="${st.R}"><output id="R-out"></output></label>
+    </div>
+    <div class="lab-grid">
+      <svg class="circ" viewBox="0 0 420 300" role="img" aria-label="Circuit simplu: sursă, ampermetru, rezistor și voltmetru">
+        <path class="wire" d="M70 230 V70 H350 V230 H70"/>
+        <path class="flow" d="M70 150 V70 H350 V230 H70 V150"/>
+        <rect class="bat-bg" x="40" y="128" width="60" height="44" rx="6"/>
+        <line class="plate" x1="52" x2="88" y1="144" y2="144"/><line class="plate short" x1="60" x2="80" y1="156" y2="156"/>
+        <text class="lbl" x="22" y="140" text-anchor="end">E</text><text class="lbl dim" x="22" y="162" text-anchor="end">r</text>
+        <text class="pm" x="96" y="140">+</text><text class="pm" x="96" y="166">−</text>
+        <circle class="meter" cx="210" cy="70" r="20"/><text class="mtxt" x="210" y="76" text-anchor="middle">A</text>
+        <rect class="res" x="330" y="110" width="40" height="80" rx="4"/><text class="lbl" x="384" y="155">R</text>
+        <path class="vwire" d="M350 110 H400 V125 M350 190 H400 V175"/>
+        <circle class="meter" cx="400" cy="150" r="20"/><text class="mtxt" x="400" y="156" text-anchor="middle">V</text>
+        <text class="warn" x="210" y="270" text-anchor="middle" style="display:none">Scurtcircuit: I maxim, U = 0</text>
+      </svg>
+      <div class="readouts">
+        <dl class="energy six">
+          <div><dt>I</dt><dd id="I"></dd></div><div><dt>U</dt><dd id="U"></dd></div>
+          <div><dt>u = Ir</dt><dd id="u"></dd></div><div><dt>η</dt><dd id="eta"></dd></div>
+          <div><dt>P ext</dt><dd id="Pe"></dd></div><div><dt>P total</dt><dd id="Pt"></dd></div>
+        </dl>
+        <svg class="pr" viewBox="0 0 320 130" role="img" aria-label="Puterea exterioară în funcție de R">
+          <path class="pr-axis" d="M30 105 H310 M30 10 V105"/><path class="pr-curve"/><line class="pr-max"/><circle class="pr-dot" r="5"/>
+          <text x="310" y="124" text-anchor="end">R (Ω)</text><text x="30" y="124">P ext ↑</text><text class="pr-mtxt"/>
+        </svg>
+        <p class="hint">Mută R peste r: puterea exterioară trece prin maxim exact la R = r, unde η = 50%.</p>
+      </div>
+    </div>`;
+  const $ = id => root.querySelector('#' + id);
+  const flow = root.querySelector('.flow');
+  let offset = 0, I = 0, raf = 0, last = performance.now();
+
+  function draw() {
+    const { E, r, R } = st;
+    I = E / (R + r);
+    const U = I * R, Pe = I * I * R, Pt = E * I, Pmax = E * E / (4 * r);
+    $('E-out').textContent = `${fmt(E, 1)} V`; $('r-out').textContent = `${fmt(r, 1)} Ω`; $('R-out').textContent = `${fmt(R, 1)} Ω`;
+    $('I').textContent = `${fmt(I, 2)} A`; $('U').textContent = `${fmt(U, 2)} V`; $('u').textContent = `${fmt(I * r, 2)} V`;
+    $('eta').textContent = `${fmt(R / (R + r) * 100)}%`; $('Pe').textContent = `${fmt(Pe, 1)} W`; $('Pt').textContent = `${fmt(Pt, 1)} W`;
+    root.querySelector('.res').style.setProperty('--glow', Math.min(1, Pe / Pmax).toFixed(3));
+    root.querySelector('.warn').style.display = R > 0.05 ? 'none' : ''; // `hidden` nu merge pe <text> din SVG
+
+    // Graficul P(R), scalat la Pmax al sursei curente
+    const X = v => 30 + v / 20 * 280, Y = p => 105 - p / Pmax * 85;
+    let d = ''; for (let v = 0; v <= 20.01; v += 0.25) d += `${d ? 'L' : 'M'}${X(v).toFixed(1)},${Y(E * E * v / (v + r) ** 2).toFixed(1)}`;
+    root.querySelector('.pr-curve').setAttribute('d', d);
+    const mx = root.querySelector('.pr-max'); mx.setAttribute('x1', X(r)); mx.setAttribute('x2', X(r)); mx.setAttribute('y1', 105); mx.setAttribute('y2', Y(Pmax));
+    const mt = root.querySelector('.pr-mtxt'); mt.setAttribute('x', X(r) + 6); mt.setAttribute('y', Y(Pmax) + 4); mt.textContent = `max ${fmt(Pmax, 1)} W`;
+    const dot = root.querySelector('.pr-dot'); dot.setAttribute('cx', X(R)); dot.setAttribute('cy', Y(Pe));
+  }
+  function tick(now) {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    offset -= I * 14 * dt; flow.style.strokeDashoffset = offset;
+    raf = requestAnimationFrame(tick);
+  }
+  ['E', 'r', 'R'].forEach(k => $(k).addEventListener('input', e => { st[k] = +e.target.value; draw(); }));
+  draw();
+  if (!reduce) raf = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(raf);
+}
