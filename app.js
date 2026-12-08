@@ -59,10 +59,10 @@ function home() {
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="eyebrow">Bacalaureat · Fizică</p>
-        <h1>Termodinamică și curent continuu, <em>pe înțeles.</em></h1>
-        <p class="lede">${CHAPTERS.reduce((n, c) => n + c.lessons.length, 0)} lecții, două laboratoare interactive și ${CHAPTERS.reduce((n, c) => n + c.quiz.length, 0)} de întrebări cu explicații. Totul pe o singură pagină, care merge și fără internet.</p>
+        <h1>Fizica de bac, <em>pe înțeles.</em></h1>
+        <p class="lede">${CHAPTERS.reduce((n, c) => n + c.lessons.length, 0)} lecții, trei laboratoare interactive, ${CHAPTERS.reduce((n, c) => n + c.quiz.length, 0)} de întrebări cu explicații și ${BAC.length / 3 | 0} variante de bac din anii trecuți. Merge și fără internet.</p>
         <div class="actions">
-          <a class="btn primary" href="#/termo">Începe cu termodinamica <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn primary" href="#/mecanica">Începe cu mecanica <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
           <a class="btn ghost" href="#/formule">Vezi toate formulele</a>
         </div>
       </div>
@@ -159,7 +159,7 @@ function tests() {
     <a class="card mix" href="#/teste/mix">
       <div class="card-top"><span class="tag">∑</span><span class="meta">${MIX_SIZE} întrebări la întâmplare</span></div>
       <h3>Test amestecat: toate capitolele</h3>
-      <p>Întrebări din termodinamică și curent continuu${BAC.length ? ', plus din modelele de bac' : ''}, amestecate ca la examen.</p>
+      <p>Întrebări din mecanică, termodinamică și curent continuu, plus din modelele de bac, amestecate ca la examen.</p>
       <div class="score-bar"><i style="--v:${best.mix != null ? best.mix / MIX_SIZE : 0}"></i></div>
       <div class="card-foot"><span>${best.mix != null ? `Cel mai bun: <b>${best.mix}/${MIX_SIZE}</b>` : 'Nerezolvat'}</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></div>
     </a>${CHAPTERS.map(c => `
@@ -218,34 +218,50 @@ function bac() {
     ${p.fig || p.broken ? `<p class="stmt pdf-note">${p.fig ? 'Problema are o figură' : 'Unele formule nu s-au putut copia'}: deschide subiectul în PDF.</p>` : ''}
     ${Object.keys(p.results).length ? `<div class="sol"><span>Rezultate din barem</span>${Object.entries(p.results).map(([k, v]) => `<p><b>${k}.</b> ${esc(v.join('; '))}</p>`).join('')}</div>` : ''}
   </details>`;
-  const card = m => {
+  // O arie (A, B sau C) dintr-o variantă: quiz-ul la subiectul I și problemele II–III
+  const area = m => {
     const i = BAC.indexOf(m), c = byId[m.ch], left = 5 - m.quiz.length;
-    return `<article class="card bac-card ch-${c.accent}" data-ch="${m.ch}">
-      <div class="card-top"><span class="tag">${c.tag}</span><span class="meta">${m.session}${m.profile === 'tehnologic' ? ' · tehnologic' : ''}</span></div>
-      <h3>${c.short}</h3>
-      ${m.quiz.length ? `<a class="btn primary" href="#/teste/bac-${i}">Subiectul I ca quiz · ${m.quiz.length} itemi <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>` : ''}
-      ${left > 0 ? `<p class="small">${left === 1 ? 'Un item din subiectul I are' : `${left} itemi din subiectul I au`} figură sau formule care nu se pot copia, așa că îi găsești doar în PDF.</p>` : ''}
+    return `<div class="area ch-${c.accent}" data-ch="${m.ch}">
+      <h4><span class="tag">${c.tag}</span>${c.short}</h4>
+      ${m.quiz.length ? `<a class="btn ghost sm" href="#/teste/bac-${i}">Subiectul I ca quiz · ${m.quiz.length} ${m.quiz.length === 1 ? 'item' : 'itemi'}${best['bac-' + i] != null ? ` · scor ${best['bac-' + i]}` : ''}</a>` : ''}
+      ${left > 0 ? `<p class="small">${left === 1 ? 'Un item are' : `${left} itemi au`} figură sau formule care nu se pot copia: ${left === 1 ? 'e' : 'sunt'} doar în PDF.</p>` : ''}
       ${m.problems.map(problem).join('')}
-      <div class="card-foot"><span class="pdfs"><a href="${m.pdf}" target="_blank" rel="noopener">Subiect PDF</a><a href="${m.barem}" target="_blank" rel="noopener">Barem PDF</a></span><span>${best['bac-' + i] != null ? `Scor: <b>${best['bac-' + i]}/${m.quiz.length}</b>` : ''}</span></div>
+    </div>`;
+  };
+  const variants = [...new Set(BAC.map(m => m.pdf))].map(pdf => BAC.filter(m => m.pdf === pdf));
+  const card = ms => {
+    const m = ms[0];
+    return `<article class="card variant">
+      <div class="v-head">
+        <div><h3>${m.session}${m.profile === 'tehnologic' ? ' <small>· filiera tehnologică</small>' : ''}</h3>
+          <p class="small">Subiectul complet, cu toate cele patru arii, și baremul oficial.</p></div>
+        <div class="v-pdfs">
+          <a class="btn primary sm" href="${m.pdf}" target="_blank" rel="noopener">Subiect complet (PDF)</a>
+          <a class="btn ghost sm" href="${m.barem}" target="_blank" rel="noopener">Barem (PDF)</a>
+        </div>
+      </div>
+      <div class="areas">${['mecanica', 'termo', 'curent'].map(ch => ms.find(x => x.ch === ch)).filter(Boolean).map(area).join('')}</div>
     </article>`;
   };
   app.innerHTML = `
   <section class="ch-head" data-enter><div class="wrap">
     <p class="eyebrow">Modele de bac</p><h1>Subiectele din anii trecuți</h1>
-    <p class="lede">${BAC.length / 2} variante oficiale, din ${years.at(-1)} până în ${years[0]}, doar ariile B (termodinamică) și C (curent continuu). Subiectul I se rezolvă ca quiz, iar la subiectele II și III vezi enunțul și rezultatele din barem.</p>
+    <p class="lede">${variants.length} variante oficiale, din ${years.at(-1)} până în ${years[0]}, fiecare cu subiectul complet și baremul. Lucrează pe hârtie și verifică-te cu baremul, sau rezolvă subiectul I ca quiz.</p>
+    <aside class="note paper"><span>Pe hârtie</span><p>La examen alegi <b>două arii</b> din patru și ai <b>3 ore</b>. Deschide subiectul, pune un cronometru, rezolvă, apoi corectează-te cu baremul. Fiecare arie are 45 de puncte, iar 10 puncte se dau din oficiu.</p></aside>
     <div class="bac-tools">
-      ${seg('Capitol', [['all', 'Ambele'], ['termo', 'B · Termodinamică'], ['curent', 'C · Curent']], 'all')}
+      ${seg('Arie', [['all', 'Toate'], ['mecanica', 'A · Mecanică'], ['termo', 'B · Termo'], ['curent', 'C · Curent']], 'all')}
       <nav class="years" aria-label="Ani">${years.map(y => `<a href="#/bac/${y}">${y}</a>`).join('')}</nav>
     </div>
   </div></section>
   <div class="wrap sheet">${years.map(y => `
     <section class="year" id="${y}"><h2>${y}</h2>
-      <div class="cards">${BAC.filter(m => m.year === y).sort((a, b) => a.profile.localeCompare(b.profile) || sessionRank(a.session) - sessionRank(b.session) || b.ch.localeCompare(a.ch)).map(card).join('')}</div>
+      <div class="variants">${variants.filter(ms => ms[0].year === y).sort((a, b) => a[0].profile.localeCompare(b[0].profile) || sessionRank(a[0].session) - sessionRank(b[0].session)).map(card).join('')}</div>
     </section>`).join('')}</div>`;
   const s = app.querySelector('.seg');
   s.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     s.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === b));
-    app.querySelectorAll('.bac-card').forEach(c => { c.hidden = b.dataset.v !== 'all' && c.dataset.ch !== b.dataset.v; });
+    app.querySelectorAll('.area').forEach(a => { a.hidden = b.dataset.v !== 'all' && a.dataset.ch !== b.dataset.v; });
+    app.querySelector('.sheet').classList.toggle('one-area', b.dataset.v !== 'all');
   }));
 }
 const seg = (name, opts, value) => `<div class="seg" role="radiogroup" aria-label="${name}">${opts.map(([v, l]) =>
@@ -279,7 +295,7 @@ function route() {
   cleanup.forEach(f => f?.()); cleanup = [];
   const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
   if (!byId[a]) app.dataset.view = '';
-  document.querySelectorAll('[data-nav]').forEach(n => n.toggleAttribute('aria-current', n.dataset.nav === a || (a === 'teste' && n.dataset.nav === 'teste')));
+  document.querySelectorAll('[data-nav]').forEach(n => n.toggleAttribute('aria-current', n.dataset.nav === a || (n.dataset.nav === 'lectii' && (!a || !!byId[a]))));
   if (a === 'formule') formulas();
   else if (a === 'bac') { bac(); if (b) { requestAnimationFrame(() => document.getElementById(b)?.scrollIntoView()); return; } }
   else if (a === 'teste') { const t = b && testById(b); t ? quiz(t) : tests(); }

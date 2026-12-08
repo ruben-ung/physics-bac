@@ -27,10 +27,10 @@ const tidy = s => decode(s)
 const SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '−': '⁻', '-': '⁻' };
 const sup = e => [...e].map(c => SUP[c]).join('');
 
-const SEC = { termo: /^B\. ELEMENTE DE TERMODINAMIC/, curent: /^C\. PRODUCEREA [ȘŞ]I UTILIZAREA/ };
+const SEC = { mecanica: /^A. MECANIC/, termo: /^B\. ELEMENTE DE TERMODINAMIC/, curent: /^C\. PRODUCEREA [ȘŞ]I UTILIZAREA/ };
 const END = /^(Probă scrisă la Fizică|[A-D]. (MECANIC|ELEMENTE|PRODUCEREA|OPTIC))/;
 // Verificate de mână: fracții/radicali/exponenți pierduți pe care regulile generale nu îi prind.
-const MANUAL = [/η = Qced \|/, /Pmax = E ⋅ Isc \|/, /^E = 4Pmax/, /^CV = R γ − 1/, /η = Trece \| η = Tcald|η = Tcald \| η = Trece/, /W = I 2 ·/];
+const MANUAL = [/η = Qced \|/, /Pmax = E ⋅ Isc \|/, /^E = 4Pmax/, /^CV = R γ − 1/, /η = Trece \| η = Tcald|η = Tcald \| η = Trece/, /W = I 2 ·/, /P = F · λ/];
 const FIG =/figur|grafic|alăturat|reprezentat[ăe]? în/i;
 
 function section(lines, ch) {
@@ -102,7 +102,7 @@ for (const f of files) {
   const barFile = files.length && fs.readdirSync(dir).find(g => g === f.replace('_var_', '_bar_'));
   assert(barFile, 'lipsește baremul pentru ' + f);
   const barLines = fs.readFileSync(path.join(dir, barFile), 'utf8').split(/\r?\n/);
-  for (const ch of ['termo', 'curent']) {
+  for (const ch of ['mecanica', 'termo', 'curent']) {
     const sec = section(varLines, ch); if (!sec) continue;
     const { ans, res } = barem(barLines, ch);
     assert.equal(ans.length, 5, `răspunsuri lipsă în ${barFile} ${ch}`);

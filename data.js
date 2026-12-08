@@ -3,6 +3,205 @@ const r = String.raw;
 
 export const CHAPTERS = [
   {
+    id: 'mecanica',
+    title: 'Mecanică',
+    short: 'Mecanică',
+    tag: 'A',
+    accent: 'mech',
+    blurb: 'Cinematică, principiile dinamicii, forțe, lucru mecanic, energie și impuls.',
+    lab: 'incline',
+    labAfter: 'forte',
+    lessons: [
+      {
+        id: 'marimi',
+        title: 'Mărimi fizice și vectori',
+        blocks: [
+          { t: 'p', html: 'O mărime fizică e o proprietate care se poate măsura: X = x·[X], adică valoarea numerică înmulțită cu unitatea. În SI, mărimile <b>fundamentale</b> sunt lungimea (m), masa (kg), timpul (s), intensitatea curentului (A), temperatura (K), cantitatea de substanță (mol) și intensitatea luminoasă (cd). Toate celelalte sunt <b>derivate</b>.' },
+          { t: 'p', html: 'Mărimile <b>scalare</b> au doar valoare (masă, timp, energie). Cele <b>vectoriale</b> au și direcție și sens (viteză, accelerație, forță, impuls).' },
+          { t: 'f', items: [
+            ['Componentele unui vector', r`F_x = F\cos\alpha,\quad F_y = F\sin\alpha`],
+            ['Modulul din componente', r`F = \sqrt{F_x^2 + F_y^2}`],
+            ['Rezultanta a doi vectori', r`R = \sqrt{F_1^2 + F_2^2 + 2F_1F_2\cos\alpha}`],
+          ]},
+          { t: 'note', html: 'Vectorii se adună cu regula paralelogramului sau pe componente, nu ca numerele. Doi vectori perpendiculari dau R = √(F₁² + F₂²).' },
+        ],
+      },
+      {
+        id: 'cinematica',
+        title: 'Cinematica punctului material',
+        blocks: [
+          { t: 'f', items: [
+            ['Viteza medie', r`v_m = \frac{\Delta x}{\Delta t}`],
+            ['Accelerația medie', r`a_m = \frac{\Delta v}{\Delta t}`],
+            ['Mișcare rectilinie uniformă', r`x = x_0 + v\,t`],
+            ['Mișcare uniform variată: viteza', r`v = v_0 + a\,t`],
+            ['Mișcare uniform variată: poziția', r`x = x_0 + v_0 t + \frac{a t^2}{2}`],
+            ['Ecuația lui Galilei', r`v^2 = v_0^2 + 2a\,\Delta x`],
+          ]},
+          { t: 'note', html: 'Viteza medie <b>nu</b> e media vitezelor: împarte distanța totală la timpul total. 1 m/s = 3,6 km/h.' },
+          { t: 'list', items: [
+            'Viteza instantanee e <b>tangentă la traiectorie</b> în fiecare punct.',
+            'În graficul x(t), panta e viteza. În graficul v(t), panta e accelerația, iar aria de sub grafic e distanța.',
+            r`Căderea liberă e mișcare uniform accelerată cu \(a = g \approx 10\ \text{m/s}^2\).`,
+            r`Aruncarea pe verticală cu \(v_0\): urcă \(t_u = v_0/g\) și atinge \(h_{max} = \frac{v_0^2}{2g}\).`,
+          ]},
+        ],
+      },
+      {
+        id: 'dinamica',
+        title: 'Principiile dinamicii',
+        blocks: [
+          { t: 'list', items: [
+            '<b>Principiul I (inerției):</b> un corp își păstrează starea de repaus sau de mișcare rectilinie uniformă cât timp rezultanta forțelor e nulă.',
+            '<b>Principiul II (fundamental):</b> accelerația are direcția și sensul rezultantei, iar F = ma.',
+            '<b>Principiul III (acțiunii și reacțiunii):</b> forțele dintre două corpuri sunt egale în modul, opuse și acționează <b>pe corpuri diferite</b>.',
+            '<b>Principiul IV (suprapunerii):</b> fiecare forță produce accelerația ei, independent de celelalte.',
+          ]},
+          { t: 'f', items: [
+            ['Principiul II', r`\vec F_{rez} = m\,\vec a`],
+            ['Newtonul', r`1\,\text{N} = 1\,\text{kg}\cdot\text{m/s}^2`],
+          ]},
+          { t: 'p', html: '<b>Rețeta pentru probleme:</b> desenezi toate forțele pe fiecare corp, alegi axele (una pe direcția mișcării), scrii principiul II pe fiecare axă, apoi rezolvi sistemul.' },
+        ],
+      },
+      {
+        id: 'forte',
+        title: 'Tipuri de forțe',
+        blocks: [
+          { t: 'f', items: [
+            ['Greutatea', r`G = m g`],
+            ['Forța de frecare la alunecare', r`F_f = \mu N`],
+            ['Forța elastică (Hooke)', r`F_e = k\,\Delta\ell`],
+            ['Constanta elastică', r`k = \frac{E S_0}{\ell_0}`],
+            ['Legea lui Hooke', r`\frac{F}{S_0} = E\,\frac{\Delta\ell}{\ell_0}`],
+            ['Resorturi în serie', r`\frac{1}{k_s} = \frac{1}{k_1} + \frac{1}{k_2}`],
+            ['Resorturi în paralel', r`k_p = k_1 + k_2`],
+          ]},
+          { t: 'list', items: [
+            'Normala N e perpendiculară pe suprafață. Pe orizontală, fără alte forțe verticale, N = mg.',
+            'Frecarea nu depinde de aria de contact. Depinde de natura suprafețelor (μ) și de apăsarea normală N.',
+            'Tensiunea dintr-un fir ideal e aceeași de-a lungul firului, inclusiv peste un scripete ideal.',
+          ]},
+          { t: 'p', html: '<b>Planul înclinat</b> de unghi α. Greutatea se descompune după plan și perpendicular pe plan:' },
+          { t: 'f', items: [
+            ['Componenta paralelă cu planul', r`G_t = m g\sin\alpha`],
+            ['Componenta normală', r`G_n = N = m g\cos\alpha`],
+            ['Coborâre cu frecare', r`a = g(\sin\alpha - \mu\cos\alpha)`],
+            ['Urcare liberă (încetinire)', r`a = g(\sin\alpha + \mu\cos\alpha)`],
+            ['Alunecare uniformă', r`\mu = \tan\alpha`],
+          ]},
+        ],
+      },
+      {
+        id: 'lucru',
+        title: 'Lucrul mecanic și puterea',
+        blocks: [
+          { t: 'f', items: [
+            ['Lucrul mecanic', r`L = F\,d\cos\alpha`],
+            ['Lucrul greutății', r`L_G = \pm\, m g h`],
+            ['Lucrul frecării', r`L_{F_f} = -\mu N d`],
+            ['Lucrul forței elastice', r`L_{F_e} = -\frac{k x^2}{2}`],
+            ['Puterea medie', r`P = \frac{L}{\Delta t}`],
+            ['Puterea la viteză constantă', r`P = F v`],
+            ['Randamentul', r`\eta = \frac{L_u}{L_c}`],
+            ['Randamentul planului înclinat', r`\eta = \frac{\sin\alpha}{\sin\alpha + \mu\cos\alpha}`],
+          ]},
+          { t: 'list', items: [
+            'L > 0: forța e motoare. L < 0: forța e rezistentă (frecarea). L = 0 când forța e perpendiculară pe deplasare (normala, greutatea pe orizontală).',
+            'Lucrul greutății nu depinde de drum, doar de diferența de înălțime: e o forță <b>conservativă</b>.',
+            'L e aria de sub graficul F(x).',
+          ]},
+          { t: 'note', html: '1 kWh = 3,6·10⁶ J. Randamentul planului înclinat e pentru ridicarea uniformă a unui corp pe plan.' },
+        ],
+      },
+      {
+        id: 'energie',
+        title: 'Energia mecanică',
+        blocks: [
+          { t: 'f', items: [
+            ['Energia cinetică', r`E_c = \frac{m v^2}{2}`],
+            ['Teorema variației energiei cinetice', r`\Delta E_c = L_{total}`],
+            ['Energia potențială gravitațională', r`E_p = m g h`],
+            ['Energia potențială elastică', r`E_p = \frac{k x^2}{2}`],
+            ['Lucrul forțelor conservative', r`L_{cons} = -\Delta E_p`],
+            ['Energia mecanică', r`E = E_c + E_p`],
+          ]},
+          { t: 'list', items: [
+            '<b>Conservarea energiei mecanice:</b> dacă lucrează doar forțe conservative (greutatea, forța elastică), E rămâne constantă.',
+            r`Cu frecare: \(\Delta E = L_{F_f}\), adică energia mecanică scade exact cu lucrul frecării.`,
+            'E<sub>p</sub> depinde de nivelul de referință ales. Diferențele de E<sub>p</sub> nu depind de el.',
+          ]},
+          { t: 'note', html: 'TVEC (teorema variației energiei cinetice) e cea mai rapidă cale când ți se cer viteze și nu timpi.' },
+        ],
+      },
+      {
+        id: 'impuls',
+        title: 'Impulsul',
+        blocks: [
+          { t: 'f', items: [
+            ['Impulsul', r`\vec p = m\,\vec v,\quad [p]_{SI} = \text{kg}\cdot\text{m/s}`],
+            ['Principiul II, cu impulsul', r`\vec F = \frac{\Delta\vec p}{\Delta t}`],
+            ['Teorema impulsului', r`\vec F\,\Delta t = \Delta\vec p`],
+            ['Conservarea impulsului', r`m_1\vec v_1 + m_2\vec v_2 = m_1\vec v_1' + m_2\vec v_2'`],
+            ['Ciocnire plastică', r`v = \frac{m_1v_1 + m_2v_2}{m_1 + m_2}`],
+          ]},
+          { t: 'list', items: [
+            'Impulsul total se conservă într-un sistem <b>izolat</b>, adică fără forțe exterioare sau cu rezultanta lor nulă.',
+            'La ciocnirea plastică corpurile rămân lipite și o parte din energia cinetică devine căldură.',
+            'La ciocnirea perfect elastică se conservă și impulsul, și energia cinetică.',
+          ]},
+          { t: 'note', html: 'Impulsul e vector: la proiecție pe axă, vitezele de sens opus intră cu semn minus.' },
+        ],
+      },
+    ],
+    problems: [
+      {
+        title: 'Corp pe plan înclinat',
+        statement: 'Un corp de 2 kg alunecă din repaus pe un plan înclinat cu α = 30°, cu μ = 1/(2√3) ≈ 0,29, pe distanța d = 5 m. Aflați accelerația, viteza la baza planului și lucrul forței de frecare.',
+        solution: r`\(\mu\cos\alpha = \frac{1}{2\sqrt3}\cdot\frac{\sqrt3}{2} = \frac14\), deci \(a = g(\sin\alpha - \mu\cos\alpha) = 10(0{,}5 - 0{,}25) = 2{,}5\ \text{m/s}^2\). Din Galilei, \(v = \sqrt{2ad} = 5\ \text{m/s}\). \(F_f = \mu mg\cos\alpha = 5\) N, deci \(L_{F_f} = -F_f d = -25\) J.`,
+      },
+      {
+        title: 'Trei corpuri legate cu fire',
+        statement: 'Corpul A (m₁ = 1 kg) stă pe o masă orizontală cu μ = 0,2. De el sunt legate, prin fire trecute peste doi scripeți ideali de la capetele mesei, corpurile B (m₂ = 5 kg) și C (m₃ = 2 kg), care atârnă de o parte și de alta. Sistemul pornește, iar C urcă. Aflați accelerația și tensiunea din firul AB.',
+        solution: r`Pentru tot sistemul: \((m_1+m_2+m_3)a = m_2g - \mu m_1g - m_3g\), deci \(a = \frac{(5 - 0{,}2 - 2)\cdot10}{8} = 3{,}5\ \text{m/s}^2\). Pentru B: \(m_2a = m_2g - T_{AB}\), deci \(T_{AB} = m_2(g - a) = 32{,}5\) N.`,
+      },
+      {
+        title: 'Conservarea energiei',
+        statement: 'Un corp de 0,5 kg cade liber de la 5 m. Aflați energia mecanică, viteza la sol și înălțimea la care energia cinetică e egală cu cea potențială.',
+        solution: r`\(E = mgh = 0{,}5\cdot10\cdot5 = 25\) J (sol = nivel de referință). La sol, \(mv^2/2 = 25\), deci \(v = 10\ \text{m/s}\). \(E_c = E_p\) înseamnă \(2mgh' = mgh\), adică \(h' = 2{,}5\) m.`,
+      },
+      {
+        title: 'Glonț într-un bloc',
+        statement: 'Un glonț de 10 g cu 400 m/s se înfige într-un bloc de 0,99 kg aflat în repaus pe o suprafață orizontală cu μ = 0,4. Aflați viteza imediat după ciocnire, energia disipată în ciocnire și distanța parcursă de bloc.',
+        solution: r`Conservarea impulsului: \(V = \frac{0{,}01\cdot400}{1} = 4\ \text{m/s}\). Energia: \(\frac{0{,}01\cdot400^2}{2} - \frac{1\cdot4^2}{2} = 800 - 8 = 792\) J disipați. Din TVEC: \(\frac{MV^2}{2} = \mu Mg\,d\), deci \(d = \frac{V^2}{2\mu g} = 2\) m.`,
+      },
+    ],
+    quiz: [
+      { q: 'Care dintre mărimi este fundamentală în SI?', o: ['forța', 'masa', 'viteza', 'energia'], a: 1, why: 'Masa (kg) e fundamentală. Forța, viteza și energia sunt derivate.' },
+      { q: 'Despre vectorul viteză instantanee se poate afirma că:', o: ['e perpendicular pe traiectorie', 'are mereu direcția vitezei medii', 'e tangent la traiectorie în fiecare moment', 'nu are o orientare anume'], a: 2, why: 'Viteza instantanee e tangentă la traiectorie în fiecare punct.' },
+      { q: 'Unitatea de măsură a puterii mecanice poate fi scrisă:', o: ['kg·m²·s', 'kg·m²·s⁻³', 'kg·m·s⁻²', 'kg·m·s⁻¹'], a: 1, why: '[P] = J/s = N·m/s = kg·m·s⁻²·m/s = kg·m²·s⁻³.' },
+      { q: 'Coeficientul de frecare la alunecare se exprimă prin:', o: ['μ = N/F_f', 'μ = F_f·N', 'μ = F_f/N', 'μ = F_f/G mereu'], a: 2, why: 'Din F_f = μN rezultă μ = F_f/N. Egalitatea N = G e valabilă doar în anumite cazuri.' },
+      { q: 'Un corp cade liber de la înălțimea H. La h = H/4, energia cinetică reprezintă din energia mecanică:', o: ['12,5%', '25%', '50%', '75%'], a: 3, why: 'E = mgH. La H/4, E_p = mgH/4, deci E_c = 3mgH/4, adică 75%.' },
+      { q: 'Un motociclist parcurge 50 m în 4 s, apoi 75 m în 6 s. Viteza medie este:', o: ['30 km/h', '36 km/h', '45 km/h', '54 km/h'], a: 2, why: 'v_m = 125 m / 10 s = 12,5 m/s = 45 km/h.' },
+      { q: 'Un corp atârnat de un cablu e coborât cu accelerația a, orientată în jos. Tensiunea din cablu este:', o: ['m(g − a)', 'm(g + a)', 'mg', 'ma'], a: 0, why: 'Principiul II, pe verticală în jos: ma = mg − T, deci T = m(g − a).' },
+      { q: 'Pornind din repaus cu a = 2 m/s², un corp parcurge în 5 s distanța:', o: ['10 m', '20 m', '25 m', '50 m'], a: 2, why: 'd = at²/2 = 2·25/2 = 25 m.' },
+      { q: 'Un corp aruncat vertical în sus cu 20 m/s urcă până la (g = 10 m/s²):', o: ['10 m', '20 m', '40 m', '2 m'], a: 1, why: 'h_max = v₀²/(2g) = 400/20 = 20 m.' },
+      { q: 'Forțele de acțiune și reacțiune:', o: ['se anulează reciproc', 'acționează pe același corp', 'acționează pe corpuri diferite', 'au module diferite'], a: 2, why: 'Principiul III: sunt egale și opuse, dar pe corpuri diferite, deci nu se anulează.' },
+      { q: 'Unitatea de măsură a constantei elastice k este:', o: ['N·m', 'N/m', 'N/m²', 'J/m²'], a: 1, why: 'Din F = kΔℓ rezultă k = F/Δℓ, în N/m.' },
+      { q: 'Două resorturi identice de constantă k legate în serie au constanta echivalentă:', o: ['2k', 'k', 'k/2', 'k/4'], a: 2, why: '1/k_s = 1/k + 1/k = 2/k, deci k_s = k/2.' },
+      { q: 'Un corp coboară uniform pe un plan înclinat de unghi α. Coeficientul de frecare este:', o: ['sin α', 'cos α', 'tg α', 'ctg α'], a: 2, why: 'Viteză constantă: mg sin α = μ mg cos α, deci μ = tg α.' },
+      { q: 'Pe un plan înclinat fără frecare, accelerația unui corp lăsat liber este:', o: ['g', 'g sin α', 'g cos α', 'g tg α'], a: 1, why: 'Singura forță pe direcția planului e G_t = mg sin α.' },
+      { q: 'Lucrul mecanic al forței de frecare la alunecare este:', o: ['mereu pozitiv', 'mereu negativ', 'mereu nul', 'pozitiv la urcare'], a: 1, why: 'Frecarea e opusă deplasării (cos 180° = −1), deci e forță rezistentă.' },
+      { q: 'Lucrul mecanic al greutății unui corp ridicat la înălțimea h este:', o: ['mgh', '−mgh', '0', 'mgh/2'], a: 1, why: 'Greutatea e în jos, deplasarea în sus, deci L_G = −mgh.' },
+      { q: 'Un motor trage cu 500 N un corp cu viteza constantă de 2 m/s. Puterea lui este:', o: ['250 W', '500 W', '1000 W', '2000 W'], a: 2, why: 'P = Fv = 500·2 = 1000 W.' },
+      { q: 'Un corp de 2 kg accelerează din repaus până la 10 m/s. Lucrul mecanic total este:', o: ['20 J', '50 J', '100 J', '200 J'], a: 2, why: 'TVEC: L = mv²/2 = 2·100/2 = 100 J.' },
+      { q: 'Un resort cu k = 200 N/m, deformat cu 10 cm, are energia potențială elastică:', o: ['1 J', '2 J', '10 J', '20 J'], a: 0, why: 'E_p = kx²/2 = 200·0,01/2 = 1 J. x în metri!' },
+      { q: 'Un corp de 1 kg cu 6 m/s ciocnește plastic un corp de 2 kg în repaus. Viteza comună este:', o: ['1 m/s', '2 m/s', '3 m/s', '6 m/s'], a: 1, why: 'v = m₁v₁/(m₁ + m₂) = 6/3 = 2 m/s.' },
+      { q: 'Impulsul unui corp de 0,5 kg cu viteza de 4 m/s este:', o: ['0,125 kg·m/s', '2 kg·m/s', '4 kg·m/s', '8 kg·m/s'], a: 1, why: 'p = mv = 0,5·4 = 2 kg·m/s.' },
+      { q: 'Energia mecanică a unui corp se conservă când:', o: ['asupra lui acționează doar forțe conservative', 'viteza e constantă', 'există frecare', 'corpul e în repaus'], a: 0, why: 'Doar forțele conservative (greutatea, forța elastică) lasă energia mecanică neschimbată.' },
+    ],
+  },
+  {
     id: 'termo',
     title: 'Elemente de termodinamică',
     short: 'Termodinamică',
@@ -341,10 +540,12 @@ export const CHAPTERS = [
 ];
 
 export const CONSTANTS = [
+  ['g', '10 m/s²', 'accelerația gravitațională'],
   ['N_A', '6,02·10²³ mol⁻¹', 'numărul lui Avogadro'],
   ['R', '8,31 J/(mol·K)', 'constanta gazelor'],
   ['k', '1,38·10⁻²³ J/K', 'constanta Boltzmann'],
   ['e', '1,6·10⁻¹⁹ C', 'sarcina elementară'],
   ['V_μ0', '22,4 L/mol', 'volum molar, cond. normale'],
   ['1 atm', '≈ 10⁵ Pa', 'presiunea normală'],
+  ['1 kWh', '3,6·10⁶ J', 'kilowatt-oră'],
 ];

@@ -7,7 +7,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function mount(kind, root) {
   if (!root) return;
-  return kind === 'pv' ? pv(root) : circuit(root);
+  return kind === 'pv' ? pv(root) : kind === 'incline' ? incline(root) : circuit(root);
 }
 
 function seg(name, opts, value) {
@@ -167,6 +167,91 @@ function circuit(root) {
     raf = requestAnimationFrame(tick);
   }
   ['E', 'r', 'R'].forEach(k => $(k).addEventListener('input', e => { st[k] = +e.target.value; draw(); }));
+  draw();
+  if (!reduce) raf = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(raf);
+}
+
+/* ================= plan înclinat ================= */
+function incline(root) {
+  const st = { a: 30, mu: 0.25, m: 2 };
+  const g = 10, W = 520, H = 340, O = { x: 60, y: 290 }, LEN = 400;
+  root.innerHTML = `
+    <div class="lab-controls">
+      <label class="slider"><span>α</span><input id="al" type="range" min="5" max="60" step="1" value="${st.a}"><output id="al-out"></output></label>
+      <label class="slider"><span>μ</span><input id="mu" type="range" min="0" max="1" step="0.01" value="${st.mu}"><output id="mu-out"></output></label>
+      <label class="slider"><span>m</span><input id="m" type="range" min="0.5" max="10" step="0.5" value="${st.m}"><output id="m-out"></output></label>
+    </div>
+    <div class="lab-grid">
+      <svg class="plot incl" viewBox="0 0 ${W} ${H}" role="img" aria-label="Corp pe plan înclinat cu forțele care acționează asupra lui">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+        <path class="ground"/><path class="ramp"/><path class="arc"/><text class="alab"></text>
+        <g class="body"><rect class="blk" x="-26" y="-36" width="52" height="36" rx="5"/>
+          <line class="vec vg"/><line class="vec vn"/><line class="vec vf"/><line class="vec vgt"/>
+          <text class="vl lg">G</text><text class="vl ln">N</text><text class="vl lf">F<tspan dy="4" font-size="10">f</tspan></text><text class="vl lgt">G<tspan dy="4" font-size="10">t</tspan></text>
+        </g>
+      </svg>
+      <div class="readouts">
+        <dl class="energy six">
+          <div><dt>G<sub>t</sub> = mg sin α</dt><dd id="gt"></dd></div><div><dt>N = mg cos α</dt><dd id="nn"></dd></div>
+          <div><dt>F<sub>f</sub></dt><dd id="ff"></dd></div><div><dt>a</dt><dd id="acc"></dd></div>
+          <div><dt>tg α</dt><dd id="tg"></dd></div><div><dt>v după 2 m</dt><dd id="v2"></dd></div>
+        </dl>
+        <p class="explain" id="ex"></p>
+        <p class="hint">Corpul pornește singur doar dacă tg α > μ. Accelerația nu depinde de masă: mută m și verifică.</p>
+      </div>
+    </div>`;
+  const $ = id => root.querySelector('#' + id);
+  const q = s => root.querySelector(s);
+  let s = 0, raf = 0, last = performance.now(), acc = 0;
+  const set = (el, o) => Object.entries(o).forEach(([k, v]) => el.setAttribute(k, typeof v === 'number' ? v.toFixed(1) : v));
+
+  function geom() {
+    const r = st.a * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+    const top = { x: O.x + LEN * c, y: O.y - LEN * sn };
+    // Planul e scalat ca să încapă și la unghiuri mari
+    const k = Math.min(1, (O.y - 24) / (LEN * sn));
+    return { r, c, sn, k, top: { x: O.x + (top.x - O.x) * k, y: O.y - (O.y - top.y) * k } };
+  }
+  function place() {
+    const { c, sn, k, top, r } = geom();
+    const d = (0.82 - s) * LEN * k;               // distanța de la baza planului
+    const x = O.x + d * c, y = O.y - d * sn;
+    q('.body').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(-st.a).toFixed(1)})`);
+    set(q('.ramp'), { d: `M${O.x} ${O.y} L${top.x.toFixed(1)} ${top.y.toFixed(1)} L${top.x.toFixed(1)} ${O.y} Z` });
+  }
+  function draw() {
+    const { r, c, sn, k, top } = geom();
+    const G = st.m * g, Gt = G * sn, N = G * c, slides = Math.tan(r) > st.mu;
+    acc = slides ? g * (sn - st.mu * c) : 0;
+    const Ff = slides ? st.mu * N : Gt;           // în repaus, frecarea statică echilibrează G_t
+    $('al-out').textContent = `${st.a}°`; $('mu-out').textContent = fmt(st.mu, 2); $('m-out').textContent = `${fmt(st.m, 1)} kg`;
+    $('gt').textContent = `${fmt(Gt, 1)} N`; $('nn').textContent = `${fmt(N, 1)} N`; $('ff').textContent = `${fmt(Ff, 1)} N`;
+    $('acc').textContent = `${fmt(acc, 2)} m/s²`; $('tg').textContent = fmt(Math.tan(r), 2); $('v2').textContent = slides ? `${fmt(Math.sqrt(2 * acc * 2), 2)} m/s` : '0 m/s';
+    $('ex').textContent = slides ? `Corpul alunecă accelerat în jos: tg α = ${fmt(Math.tan(r), 2)} > μ.` : `Corpul rămâne pe loc: frecarea statică echilibrează G_t (tg α ≤ μ).`;
+
+    set(q('.ground'), { d: `M20 ${O.y} H${W - 20}` });
+    set(q('.arc'), { d: `M${O.x + 46} ${O.y} A46 46 0 0 0 ${O.x + 46 * c} ${O.y - 46 * sn}` });
+    set(q('.alab'), { x: O.x + 54, y: O.y - 10 }); q('.alab').textContent = 'α';
+    // Vectorii, în sistemul corpului (axa x în lungul planului, în sus; y perpendicular)
+    const sc = 46 / Math.max(G, 1) * 1.4, cy = -18;
+    const gx = -G * sn * sc, gy = G * c * sc;     // greutatea, rotită în sistemul corpului
+    set(q('.vg'), { x1: 0, y1: cy, x2: gx, y2: cy + gy });
+    set(q('.vn'), { x1: 0, y1: -36, x2: 0, y2: -36 - N * sc });
+    set(q('.vgt'), { x1: 0, y1: cy, x2: -Gt * sc, y2: cy });
+    set(q('.vf'), { x1: 26, y1: -4, x2: 26 + Ff * sc, y2: -4 });
+    set(q('.lg'), { x: gx - 6, y: cy + gy + 16 }); set(q('.ln'), { x: 6, y: -40 - N * sc });
+    set(q('.lgt'), { x: -Gt * sc - 22, y: cy - 6 }); set(q('.lf'), { x: 30 + Ff * sc, y: -10 });
+    q('.vf').style.opacity = Ff > 0.01 ? 1 : 0; q('.lf').style.opacity = Ff > 0.01 ? 1 : 0;
+    if (!slides) s = 0;
+    place();
+  }
+  function tick(now) {
+    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    if (acc > 0) { s += acc * dt * 0.06; if (s > 0.68) s = 0; place(); } // reia alunecarea în buclă
+    raf = requestAnimationFrame(tick);
+  }
+  [['al', 'a'], ['mu', 'mu'], ['m', 'm']].forEach(([id, k]) => $(id).addEventListener('input', e => { st[k] = +e.target.value; s = 0; draw(); }));
   draw();
   if (!reduce) raf = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(raf);
