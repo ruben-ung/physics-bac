@@ -189,7 +189,7 @@ export function mount(root, opts = {}) {
   async function init() {
     try { THREE = await import(THREE_URL); } catch { const ld = $('.eng-load'); if (ld) ld.textContent = 'Scena 3D are nevoie de internet la prima deschidere.'; return; }
     if (dead) return;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });   // ca „Explică-mi” să poată citi imaginea
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;

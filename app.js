@@ -1,6 +1,7 @@
 import { CHAPTERS, CONSTANTS, UNITS } from './data.js';
 import { BAC } from './bac.js';
 import { mountCiorna } from './ciorna.js';
+import { initExplain } from './explain.js';
 
 const app = document.getElementById('app');
 const byId = Object.fromEntries(CHAPTERS.map(c => [c.id, c]));
@@ -511,5 +512,6 @@ function route() {
 }
 addEventListener('hashchange', route);
 route();
+initExplain();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
